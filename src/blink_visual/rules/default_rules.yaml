@@ -540,3 +540,44 @@ rules:
       In the same run, only some browser profiles sent requests to this destination. That can be
       legitimate (device-specific analytics) or a sign of cloaked exfiltration; confirm, then
       add it to cloaking.ignore if it is expected.
+
+  # --- real-user telemetry (blink collect) -------------------------------------------
+  - id: rum.hash-mismatch
+    detector: rum
+    change_type: hash_mismatch
+    severity: critical
+    why: >-
+      Customers' browsers reported a different hash for a script than the one Blink recorded in
+      the baseline. Someone may be serving modified content to real visitors only (cloaking), or
+      the script changed without a reviewed deploy. Treat it as a suspected compromise.
+  - id: rum.script-unknown
+    detector: rum
+    change_type: script_unknown
+    severity: high
+    why: >-
+      Customers' browsers met a script that is neither in any baseline nor approved in the
+      inventory. Skimmers that hide from scanners still have to run in real browsers; this is
+      where they show up. Review the script and approve or remove it (PCI DSS 6.4.3).
+  - id: rum.new-destination.form-action
+    detector: rum
+    change_type: new_destination
+    when: {directive: form-action}
+    severity: critical
+    why: >-
+      In customers' browsers the payment form tried to submit to an origin the checkout never
+      uses. That is how form-jacking sends card data away.
+  - id: rum.new-destination.connect
+    detector: rum
+    change_type: new_destination
+    when: {directive: {in: [connect-src, default-src]}}
+    severity: high
+    why: >-
+      Customers' browsers tried to send data to an origin no baseline ever contacted. Skimmers
+      exfiltrate with fetch, XHR, beacons and WebSockets, which CSP reports as connect-src.
+  - id: rum.new-destination
+    detector: rum
+    change_type: new_destination
+    severity: medium
+    why: >-
+      Customers' browsers tried to load a resource from an origin no baseline ever contacted.
+      Image and frame requests can carry data too; confirm it is expected.

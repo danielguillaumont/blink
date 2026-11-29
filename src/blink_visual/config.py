@@ -359,6 +359,41 @@ class CloakingConfig(_Model):
         return value
 
 
+class CollectConfig(_Model):
+    """``blink collect``: the Reporting API collector for CSP reports from real browsers."""
+
+    enabled: bool = True
+    """Turn collected reports into findings during ``blink scan``."""
+    public_url: str | None = None
+    """The collector's public base URL (behind TLS), used by ``blink collect snippet``."""
+    allowed_origins: list[str] = Field(default_factory=list, max_length=50)
+    """Page origins accepted besides each target's own origin (e.g. a ``www.`` variant)."""
+    rate_per_ip: float = Field(default=60, gt=0, le=10_000)
+    """Reports per minute per client IP."""
+    burst_per_ip: int = Field(default=30, ge=1, le=10_000)
+    rate_per_target: float = Field(default=1200, gt=0, le=1_000_000)
+    burst_per_target: int = Field(default=300, ge=1, le=100_000)
+    max_unique_per_target: int = Field(default=5000, ge=10, le=1_000_000)
+    """Storage quota: distinct report tuples kept per target; new ones beyond it are dropped."""
+    window_days: int = Field(default=7, ge=1, le=90)
+    """How far back ``blink scan`` and the report look at collected reports."""
+
+    @field_validator("public_url")
+    @classmethod
+    def _public_url(cls, value: str | None) -> str | None:
+        return None if value is None else validate_url(value).rstrip("/")
+
+    @field_validator("allowed_origins")
+    @classmethod
+    def _origins(cls, value: list[str]) -> list[str]:
+        out = []
+        for item in value:
+            url = validate_url(item)
+            parts = urlsplit(url)
+            out.append(f"{parts.scheme}://{parts.netloc}")
+        return out
+
+
 class YaraConfig(_Model):
     enabled: bool = True
     bundled: bool = True
@@ -442,6 +477,7 @@ class BlinkConfig(_Model):
     """Rules learned by ``blink baseline --learn`` (reviewable, committable)."""
     profiles: dict[Name, ProfileConfig] = Field(default_factory=dict)
     yara: YaraConfig = Field(default_factory=YaraConfig)
+    collect: CollectConfig = Field(default_factory=CollectConfig)
     schedule: ScheduleConfig = Field(default_factory=ScheduleConfig)
     alerts: AlertsConfig = Field(default_factory=AlertsConfig)
     targets: list[TargetConfig] = Field(default_factory=list)

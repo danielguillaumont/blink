@@ -262,6 +262,28 @@ def cloaking_findings(
     return sorted(engine.grade_all(found), key=lambda f: (-f.severity, f.subject))
 
 
+def real_user_findings(
+    project: Project,
+    store: Store,
+    target: TargetConfig,
+    engine: RuleEngine,
+    inventory: Inventory | None,
+) -> list[Finding]:
+    """Graded findings from CSP reports that real browsers sent to ``blink collect``."""
+    from .rum.findings import rum_findings
+
+    config = project.config.collect
+    if not config.enabled:
+        return []
+    baselines = []
+    for profile in target.profiles:
+        snapshot_id = store.baseline_id(target.name, profile)
+        if snapshot_id is not None:
+            baselines.append(store.load_snapshot(snapshot_id))
+    found = rum_findings(store, target, baselines, days=config.window_days, inventory=inventory)
+    return sorted(engine.grade_all(found), key=lambda f: (-f.severity, f.subject))
+
+
 def yara_rules(project: Project) -> YaraRules | None:
     """The project's compiled YARA rules; ``None`` when disabled or yara-python is missing."""
     from .jsanalysis.yara_scan import YaraRules
@@ -349,6 +371,7 @@ def scan(
                 )
             )
         findings.extend(cloaking_findings(project, store, target, captured, engine, inventory))
+        findings.extend(real_user_findings(project, store, target, engine, inventory))
     finished = datetime.now(UTC)
     report = ScanReport(
         run_id=f"run-{new_snapshot_id(started)}",

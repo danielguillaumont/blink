@@ -138,6 +138,31 @@ MIGRATIONS: list[str] = [
     );
     CREATE INDEX alert_events_by_alert ON alert_events(fingerprint, id);
     """,
+    # 3: real-user CSP reports (blink collect), rolled up per unique tuple, never raw.
+    """
+    CREATE TABLE rum_reports (
+        target TEXT NOT NULL,
+        kind TEXT NOT NULL,
+        directive TEXT NOT NULL,
+        document TEXT NOT NULL,
+        blocked TEXT NOT NULL,
+        source TEXT NOT NULL,
+        hash TEXT NOT NULL,
+        disposition TEXT NOT NULL,
+        count INTEGER NOT NULL,
+        first_seen TEXT NOT NULL,
+        last_seen TEXT NOT NULL,
+        PRIMARY KEY (target, kind, directive, document, blocked, source, hash, disposition)
+    );
+    CREATE INDEX rum_reports_by_seen ON rum_reports(target, last_seen);
+    CREATE TABLE rum_dropped (
+        target TEXT NOT NULL,
+        reason TEXT NOT NULL,
+        day TEXT NOT NULL,
+        count INTEGER NOT NULL,
+        PRIMARY KEY (target, reason, day)
+    );
+    """,
 ]
 
 
