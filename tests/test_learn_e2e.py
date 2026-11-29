@@ -13,7 +13,7 @@ import json
 
 import pytest
 import yaml
-from test_scan_e2e import EXPECTED, PROFILES
+from test_scan_e2e import EXPECTED, PROFILES, expected
 
 from blink_visual.cli import main
 from blink_visual.findings import Severity
@@ -99,10 +99,11 @@ def test_learned_baseline_matrix(learned, lab, capturer, scenario, profile):
     detail = "\n".join(
         f"{f.severity.label} {f.detector}.{f.change_type} {f.subject}" for f in report.findings
     )
-    if not EXPECTED[scenario]:
+    wanted = expected(scenario, profile)
+    if not wanted:
         assert report.findings == [] or report.findings == (), detail
         return
-    for detector, change_type, minimum in EXPECTED[scenario]:
+    for detector, change_type, minimum in wanted:
         assert (detector, change_type) in found, f"missing {detector}.{change_type}:\n{detail}"
         assert found[(detector, change_type)] >= minimum, detail
 

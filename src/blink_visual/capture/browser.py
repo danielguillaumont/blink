@@ -56,6 +56,7 @@ from .tls import inspect_tls
 if TYPE_CHECKING:
     from playwright.sync_api import (
         Browser,
+        BrowserContext,
         FloatRect,
         Frame,
         Page,
@@ -391,6 +392,8 @@ class Capturer:
                 install_header(context, access)
                 if target.journey and not target.test_mode:
                     context.add_init_script(SUBMIT_GUARD_JS)
+                if profile.returning_visitor:
+                    self._first_visit(context, target, deadline)
                 if recorder.dataflow is not None:
                     recorder.dataflow.install(context)
                     context.on("request", recorder.dataflow.on_request)
@@ -453,6 +456,22 @@ class Capturer:
         from dataclasses import replace
 
         return replace(snapshot, blobs=blobs, tls=tls, duration_ms=duration)
+
+    @staticmethod
+    def _first_visit(context: BrowserContext, target: TargetConfig, deadline: _Deadline) -> None:
+        """Visit the target once in this context, so the capture is a returning visitor's."""
+        from playwright.sync_api import Error as PlaywrightError
+
+        page = context.new_page()
+        try:
+            page.goto(target.url, wait_until="load", timeout=deadline.remaining_ms())
+        except PlaywrightError as exc:
+            reason = str(exc).strip().splitlines()[0]
+            raise CaptureError(
+                f"first (returning-visitor) visit failed: {target.url} ({reason})"
+            ) from None
+        finally:
+            page.close()
 
     @staticmethod
     def _check_redirect(page: Page, target: TargetConfig, deadline: _Deadline) -> None:

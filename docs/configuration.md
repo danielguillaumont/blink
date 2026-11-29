@@ -20,6 +20,13 @@ profiles:                        # optional custom browser profiles
     device_scale_factor: 1
     locale: en-US
     timezone: UTC
+    returning_visitor: false     # true: load the page once first (returning-visitor cookies)
+    proxy: null                  # optional per-profile proxy, e.g. a regional egress
+
+yara:                           # YARA matching of every script (see obfuscation-and-cloaking.md)
+  enabled: true
+  bundled: true                 # Blink's generic rules
+  rule_dirs: []                 # your *.yar / *.yara directories
 
 targets:
   - name: checkout               # lowercase letters, digits, - and _
@@ -44,6 +51,9 @@ targets:
       regexes:                   # applied last to the serialized DOM
         - pattern: 'build-[0-9a-f]{8}'
           replacement: 'build-<id>'
+    cloaking:                    # cross-profile divergence (two or more profiles)
+      enabled: true
+      ignore: []                 # regexes for items expected to differ per profile
     dataflow:                    # canary data-flow tracing (see dataflow.md)
       enabled: true
       observe_ms: 1500

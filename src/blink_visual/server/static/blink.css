@@ -102,6 +102,8 @@ figcaption { color: var(--muted); font-size: 13px; }
 .diff .add { color: var(--ok); }
 .diff .del { color: var(--critical); }
 .diff .hunk, .diff .file { color: var(--muted); }
+.side-by-side { display: grid; grid-template-columns: repeat(auto-fit, minmax(20rem, 1fr)); gap: 1rem; }
+.side-by-side pre.source { max-height: 32rem; overflow: auto; white-space: pre; }
 input, button {
   font: inherit;
   padding: 4px 8px;

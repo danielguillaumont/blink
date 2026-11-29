@@ -124,7 +124,7 @@ blink report                                           # signed audit evidence
 
 The PyPI distribution is `blink-checkout`; the command is `blink`. Until the first PyPI
 upload, install a release wheel instead:
-`pipx install "blink-checkout[capture,server] @ git+https://github.com/danielguillaumont/blink@v2.1.0"`.
+`pipx install "blink-checkout[capture,server] @ git+https://github.com/danielguillaumont/blink@v2.2.0"`.
 Full documentation: <https://danielguillaumont.github.io/blink/>.
 
 Or run the container image (`ghcr.io/danielguillaumont/blink:2`, non-root, read-only root

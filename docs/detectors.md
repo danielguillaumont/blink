@@ -1,7 +1,7 @@
 # Detectors, findings and rules
 
 `blink scan` captures each target/profile, loads its baseline snapshot and runs nine
-detectors. Each detector reports *findings* (what changed, with evidence); the rule engine
+detectors, then compares the target's profiles with each other (cloaking). Each detector reports *findings* (what changed, with evidence); the rule engine
 then assigns a severity (`info < low < medium < high < critical`) and a "why it matters"
 explanation. `--fail-on SEVERITY` (default `high`) sets the exit-code gate.
 
@@ -16,16 +16,16 @@ explanation. `--fail-on SEVERITY` (default `high`) sets the exit-code gate.
 
 | Detector | Change types | Highlights |
 |---|---|---|
-| `scripts` | `added`, `inline_added`, `hash_changed`, `sri_missing`, `sri_mismatch`, `removed` | Scripts are keyed by URL (external) or SHA-384 (inline). SRI is verified per the spec: only the strongest algorithm in `integrity` counts. |
+| `scripts` | `added`, `inline_added`, `hash_changed`, `sri_missing`, `sri_mismatch`, `removed`, `yara_match` | Scripts are keyed by URL (external) or SHA-384 (inline). SRI is verified per the spec: only the strongest algorithm in `integrity` counts. New and changed scripts are [deobfuscated](obfuscation-and-cloaking.md) for the risk score and the dashboard; every script is matched against YARA rules (`yara_match`, severity from the rule's `meta.severity`). |
 | `network` | `new_destination`, `destination_removed` | Destinations are origins (scheme, host, port). `sends_data` is true for non-GET requests, beacons, WebSockets and EventSource. Query strings are dropped from evidence. |
 | `headers` | `csp_removed`, `csp_weakened`, `csp_weakness`, `csp_changed`, `csp_missing`, `header_removed`, `header_added`, `header_changed`, `header_missing` | CSP is parsed per directive. Nonces are normalized. *New* weaknesses (`unsafe-inline`, `unsafe-eval`, wildcard sources, no script policy) are `csp_weakened`; weaknesses already in the baseline are `csp_weakness`. Also HSTS, X-Frame-Options (or CSP `frame-ancestors`), X-Content-Type-Options, Referrer-Policy and Permissions-Policy. |
 | `forms` | `action_changed`, `action_path_changed`, `method_changed`, `form_added`, `form_removed`, `input_added`, `iframe_added`, `iframe_removed` | Card-like fields: `autocomplete="cc-*"` or names such as `card`, `cvv`, `exp-date`. Flags forms and iframes that overlap the payment region, and hidden or off-screen iframes. |
 | `dom` | `region_changed`, `region_missing` | A tree-edit summary of the normalized payment region: elements added, removed, attribute and text changes, and "sensitive" additions (script, iframe, form, input, object, embed). |
 | `visual` | `region_changed` | The Blink 1.0 engine (`analyze_pixels`) on the masked payment-region screenshots, with the `visual:` threshold and minimum region size from `blink.yaml`. Evidence includes the 1.0 overlay and heatmap. Different sizes are compared on their overlap and flagged `resized`. |
 | `tls` | `issuer_changed`, `certificate_changed`, `untrusted`, `expiring`, `tls_error` | HTTPS targets only. Expiry warns under 14 days. |
-
 | `journey` | `step_failed` | A [journey](journeys.md) step failed, so the payment page wasn't reached or evaluated (high). The evidence names the step and URL and includes a screenshot of where it broke. The run exits 3, like any failed capture. |
 | `dataflow` | `exfiltration`, `field_read`, `correlated` | With `dataflow: {enabled: true}`, Blink types a per-run canary into the payment form, hooks field reads and outgoing APIs, and searches every request and WebSocket frame for the canary through common encodings. A canary reaching an unapproved destination is critical; an unauthorized payment-field read is high. See [data-flow tracing](dataflow.md). |
+| `cloaking` | `divergence` | Run-level, with two or more profiles: a script, form or iframe (high) or destination (medium) that only some profiles received in the same run. See [cloaking](obfuscation-and-cloaking.md#cloaking). |
 | `inventory` | `unapproved`, `hash_mismatch` | Policy check against `blink.inventory.yaml` on every scan (see [inventory.md](inventory.md)). New, added and changed scripts also get a static `risk_score` (0–100). |
 
 A detector that crashes produces a `blink.detector_failed` finding instead of hiding changes.

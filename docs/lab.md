@@ -53,6 +53,8 @@ the per-target `auth:` setting can be tested.
 | `canary_beacon_base64` | A CDN script beacons a constant test card number, base64-encoded, to the sink (`dataflow.exfiltration`) |
 | `canary_ws_hex` | A CDN script sends a constant test card number, hex-encoded, over a WebSocket to the sink (`dataflow.exfiltration`) |
 | `field_read_only` | A CDN script reads the card number field when it changes and discards the value (`dataflow.field_read`) |
+| `cloaked_by_user_agent` | An inert extra CDN script, served only to mobile user agents (`cloaking.divergence`; per-profile detectors miss it when it was there at baseline time) |
+| `obfuscated_inert_script` | An inert CDN script, string-array obfuscated with javascript-obfuscator (`scripts.added`, with deobfuscation evidence; no YARA match) |
 | `correlated_read_and_beacon` | Two CDN scripts: one reads the card field and discards it, the other beacons `{"ping":1}` (`dataflow.correlated`) |
 
 Switch scenarios over HTTP with `POST /__admin/scenario?scenario=NAME`. The canary scenarios

@@ -13,6 +13,7 @@ from ..store import Store
 
 if TYPE_CHECKING:
     from ..inventory import Inventory
+    from ..jsanalysis.yara_scan import YaraRules
     from ..learn import LearnedTarget
 
 
@@ -25,6 +26,7 @@ class DetectionContext:
     now: datetime
     inventory: Inventory | None = None
     learned: LearnedTarget | None = None
+    yara: YaraRules | None = None
 
     @property
     def page_origin(self) -> str | None:

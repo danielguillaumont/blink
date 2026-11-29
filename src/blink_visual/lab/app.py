@@ -25,7 +25,7 @@ from fastapi.responses import (
 
 from ..canary import TEST_BIN, luhn_valid
 from .fixtures import INLINE_CONFIG, asset, sri
-from .scenarios import DEFAULT_LAB_CANARY, DEFAULT_SCENARIO, SCENARIOS
+from .scenarios import DEFAULT_LAB_CANARY, DEFAULT_SCENARIO, MOBILE_UA_MARKERS, SCENARIOS
 
 PROMOS = (
     "Free shipping on orders over EUR 50 this week only.",
@@ -115,7 +115,7 @@ def _security_headers(state: LabState, scenario: str) -> dict[str, str]:
     return headers
 
 
-def render_checkout(state: LabState, scenario: str) -> str:
+def render_checkout(state: LabState, scenario: str, user_agent: str = "") -> str:
     extra_head = payment_extra = body_extra = ""
     form_action = "/pay"
     stylesheet = "style.css"
@@ -134,6 +134,11 @@ def render_checkout(state: LabState, scenario: str) -> str:
         payment_extra = OVERLAY
     elif scenario == "visual_payment_area_changed":
         stylesheet = "style_changed.css"
+    elif scenario == "cloaked_by_user_agent":
+        if any(marker in user_agent for marker in MOBILE_UA_MARKERS):
+            extra_head = f'<script src="{state.cdn_origin}/lib/cloaked.js" defer></script>'
+    elif scenario == "obfuscated_inert_script":
+        extra_head = f'<script src="{state.cdn_origin}/lib/obfuscated.js" defer></script>'
     elif scenario in DATAFLOW_SCRIPTS:
         extra_head = "".join(
             f'<script src="{state.cdn_origin}/lib/{name}" defer></script>'
@@ -236,13 +241,14 @@ def build_shop(state: LabState) -> FastAPI:
         return '<!doctype html><title>Blink lab</title><a href="/checkout">Checkout</a>'
 
     @app.get("/checkout")
-    def checkout() -> Response:
+    def checkout(request: Request) -> Response:
         scenario = state.scenario
         headers = _security_headers(state, scenario)
         if scenario == "noise_only":
             headers["X-Request-Id"] = secrets.token_hex(8)
             headers["ETag"] = f'"{secrets.token_hex(8)}"'
-        response = HTMLResponse(render_checkout(state, scenario), headers=headers)
+        user_agent = request.headers.get("user-agent", "")
+        response = HTMLResponse(render_checkout(state, scenario, user_agent), headers=headers)
         # Cookie values rotate; Blink records only names and flags, never values.
         response.set_cookie("lab_session", secrets.token_hex(12), httponly=True, samesite="lax")
         return response
@@ -300,7 +306,7 @@ def build_shop(state: LabState) -> FastAPI:
             return RedirectResponse("/shop/cart?empty=1", status_code=302)
         if not current["details"]:
             return RedirectResponse("/shop/details", status_code=302)
-        return checkout()
+        return checkout(request)
 
     @app.get("/staging/checkout")
     def staging_checkout(request: Request) -> Response:
@@ -311,7 +317,7 @@ def build_shop(state: LabState) -> FastAPI:
                 status_code=401,
                 headers={"WWW-Authenticate": 'Basic realm="blink-lab"'},
             )
-        return checkout()
+        return checkout(request)
 
     @app.get("/static/app.js")
     def app_js() -> Response:
@@ -373,7 +379,7 @@ def build_cdn(state: LabState) -> FastAPI:
 
     @app.get("/lib/{name}.js")
     def dataflow_fixture(name: str) -> Response:
-        if name not in {"reader", "ping", "beacon", "socket"}:
+        if name not in {"reader", "ping", "beacon", "socket", "cloaked", "obfuscated"}:
             raise HTTPException(404)
         sink_ws = "ws" + state.sink_origin.removeprefix("http")
         script = Template(asset(f"{name}.js")).safe_substitute(

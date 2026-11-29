@@ -10,6 +10,8 @@ from ..capture.models import ScriptRecord
 from ..errors import StoreError
 from ..findings import Finding
 from ..jsanalysis import analyze
+from ..jsanalysis.deobfuscate import deobfuscate_cached
+from ..jsanalysis.yara_scan import looks_obfuscated
 from .base import DetectionContext
 
 SRI_ALGORITHMS = ("sha256", "sha384", "sha512")
@@ -106,6 +108,7 @@ class ScriptsDetector:
                         )
                     )
         findings = [self._enrich(ctx, f, after.get(f.subject)) for f in findings]
+        findings.extend(self._yara(ctx, after))
         for key, script in before.items():
             if key not in after:
                 findings.append(
@@ -138,9 +141,70 @@ class ScriptsDetector:
                 body = None
             if body is not None:
                 risk = analyze(body)
+                clean = deobfuscate_cached(script.sha256, body)
+                if clean.changed:
+                    text = clean.text.encode("utf-8")
+                    evidence["deobfuscation"] = {
+                        "steps": list(clean.steps),
+                        "strings_resolved": clean.strings_resolved,
+                        "blob": ctx.put_evidence(text, "text/javascript"),
+                    }
+                    attributes["deobfuscated"] = True
+                    readable = analyze(text)
+                    if readable.score > risk.score:
+                        risk = readable
+                        evidence["static_analysis_source"] = "deobfuscated"
                 attributes["risk_score"] = risk.score
                 evidence["static_analysis"] = risk.to_dict()
         return replace(finding, attributes=attributes, evidence=evidence)
+
+    def _yara(self, ctx: DetectionContext, scripts: dict[str, ScriptRecord]) -> list[Finding]:
+        """YARA matches on every current script, except approved scripts with a pinned hash."""
+        rules = ctx.yara
+        if rules is None:
+            return []
+        findings = []
+        for key, script in sorted(scripts.items()):
+            if script.sha256 is None:
+                continue
+            entry = ctx.inventory.match(script) if ctx.inventory is not None else None
+            if entry is not None and entry.approved and entry.pinned:
+                continue
+            try:
+                body = ctx.store.get_blob(script.sha256)
+            except StoreError:
+                continue
+            matches, matched_on = rules.match(body), "raw"
+            if not matches and looks_obfuscated(body.decode("utf-8", errors="replace")):
+                clean = deobfuscate_cached(script.sha256, body)
+                if clean.changed:
+                    matches, matched_on = rules.match(clean.text.encode("utf-8")), "deobfuscated"
+            for match in matches:
+                findings.append(
+                    Finding(
+                        detector=self.name,
+                        change_type="yara_match",
+                        subject=f"{key}#{match.namespace}:{match.rule}",
+                        title=f"YARA rule {match.rule} matched script {key[:100]}",
+                        attributes={
+                            "rule": match.rule,
+                            "rule_severity": match.severity,
+                            "matched_on": matched_on,
+                            "inline": script.inline,
+                            "approved": bool(entry and entry.approved),
+                        },
+                        evidence={
+                            "url": script.url,
+                            "rule": match.rule,
+                            "namespace": match.namespace,
+                            "meta": match.meta,
+                            "tags": list(match.tags),
+                            "strings": list(match.strings),
+                            "blob": script.sha256,
+                        },
+                    )
+                )
+        return findings
 
     def _added(self, script: ScriptRecord, cross: bool, in_main: bool) -> Finding:
         initiator = script.initiator

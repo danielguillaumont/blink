@@ -10,6 +10,51 @@ rules:
     why: >-
       Static analysis of the new or changed script found skimmer-like patterns (see the
       contributing factors in the evidence). Treat this as a suspected compromise.
+  - id: scripts.yara-match.critical
+    detector: scripts
+    change_type: yara_match
+    when: {rule_severity: critical}
+    severity: critical
+    why: >-
+      A YARA rule rated critical matched this script. YARA rules describe code patterns seen in e-skimmers (the rule name, description
+      and the identifiers of the matched strings are in the evidence). Review the script,
+      deobfuscated if needed, before approving it.
+  - id: scripts.yara-match.high
+    detector: scripts
+    change_type: yara_match
+    when: {rule_severity: high}
+    severity: high
+    why: >-
+      A YARA rule rated high matched this script. YARA rules describe code patterns seen in e-skimmers (the rule name, description
+      and the identifiers of the matched strings are in the evidence). Review the script,
+      deobfuscated if needed, before approving it.
+  - id: scripts.yara-match.medium
+    detector: scripts
+    change_type: yara_match
+    when: {rule_severity: medium}
+    severity: medium
+    why: >-
+      A YARA rule rated medium matched this script. YARA rules describe code patterns seen in e-skimmers (the rule name, description
+      and the identifiers of the matched strings are in the evidence). Review the script,
+      deobfuscated if needed, before approving it.
+  - id: scripts.yara-match.low
+    detector: scripts
+    change_type: yara_match
+    when: {rule_severity: low}
+    severity: low
+    why: >-
+      A YARA rule rated low matched this script. YARA rules describe code patterns seen in e-skimmers (the rule name, description
+      and the identifiers of the matched strings are in the evidence). Review the script,
+      deobfuscated if needed, before approving it.
+  - id: scripts.yara-match.info
+    detector: scripts
+    change_type: yara_match
+    when: {rule_severity: info}
+    severity: info
+    why: >-
+      An informational YARA rule matched this script. YARA rules describe code patterns seen in e-skimmers (the rule name, description
+      and the identifiers of the matched strings are in the evidence). Review the script,
+      deobfuscated if needed, before approving it.
   - id: scripts.hash-changed.approved-dynamic
     detector: scripts
     change_type: hash_changed
@@ -71,6 +116,12 @@ rules:
     severity: low
     why: >-
       A cross-origin script has no Subresource Integrity attribute (pre-existing).
+  - id: scripts.yara-match
+    detector: scripts
+    change_type: yara_match
+    severity: high
+    why: >-
+      A YARA rule matched this script. Review the script before approving it.
   - id: scripts.removed
     detector: scripts
     change_type: removed
@@ -468,3 +519,24 @@ rules:
     change_type: detector_failed
     severity: medium
     why: A detector crashed, so some changes may be unreported. Check the error and report it.
+
+  # --- cloaking -------------------------------------------------------------------
+  - id: cloaking.divergence.code
+    detector: cloaking
+    change_type: divergence
+    when: {kind: {in: [script, inline_script, form, iframe]}}
+    severity: high
+    why: >-
+      In the same run, some browser profiles received this script, form or iframe and others
+      did not. Skimmers often cloak themselves, serving the malicious code only to mobile
+      browsers, certain regions or first-time visitors, so that scanners and site owners miss
+      it. If the difference is legitimate, approve the script in the inventory or add a
+      pattern to cloaking.ignore.
+  - id: cloaking.divergence
+    detector: cloaking
+    change_type: divergence
+    severity: medium
+    why: >-
+      In the same run, only some browser profiles sent requests to this destination. That can be
+      legitimate (device-specific analytics) or a sign of cloaked exfiltration; confirm, then
+      add it to cloaking.ignore if it is expected.

@@ -18,6 +18,7 @@ from ..store import Store
 
 HIDDEN_HEADERS = frozenset({"set-cookie", "cookie", "authorization", "proxy-authorization"})
 MAX_DIFF_LINES = 400
+MAX_SOURCE_CHARS = 60_000
 MAX_LINE = 240
 MAX_HAR_ENTRIES = 25
 IMAGE_TYPES = frozenset({"image/png"})
@@ -243,6 +244,7 @@ def finding_detail(store: Store, run_id: str, fingerprint: str) -> dict[str, Any
     alert = store.db.query_one(
         "SELECT id, state FROM alerts WHERE fingerprint = ?", (finding["fingerprint"],)
     )
+    deobfuscated = _deobfuscated(store, evidence, before_text, after_text)
     return {
         "run_id": run_id,
         "finding": finding,
@@ -254,6 +256,35 @@ def finding_detail(store: Store, run_id: str, fingerprint: str) -> dict[str, Any
         "baseline_snapshot": baseline.id if baseline else None,
         "current_snapshot": current.id if current else None,
         "static_analysis": evidence.get("static_analysis"),
+        "deobfuscated": deobfuscated,
+    }
+
+
+def _deobfuscated(
+    store: Store, evidence: dict[str, Any], before: str | None, after: str | None
+) -> dict[str, Any] | None:
+    """Raw and deobfuscated source side by side, plus a deobfuscated diff for changed content."""
+    from ..jsanalysis.deobfuscate import deobfuscate
+
+    info = evidence.get("deobfuscation")
+    raw = after if after is not None else _text_blob(store, evidence.get("blob"))
+    clean_text = _text_blob(store, info.get("blob")) if isinstance(info, dict) else None
+    diff = None
+    if before is not None and after is not None:
+        old, new = deobfuscate(before), deobfuscate(after)
+        if old.changed or new.changed:
+            diff = text_diff(old.text, new.text)
+            clean_text = clean_text or new.text
+            info = info or {"steps": list(new.steps or old.steps), "strings_resolved": 0}
+    if raw is None or clean_text is None or not isinstance(info, dict):
+        return None
+    return {
+        "steps": info.get("steps", []),
+        "strings_resolved": info.get("strings_resolved", 0),
+        "raw": raw[:MAX_SOURCE_CHARS],
+        "clean": clean_text[:MAX_SOURCE_CHARS],
+        "truncated": max(len(raw), len(clean_text)) > MAX_SOURCE_CHARS,
+        "diff": diff,
     }
 
 

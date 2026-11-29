@@ -56,6 +56,14 @@ SCENARIOS: dict[str, Scenario] = {
             "correlated_read_and_beacon",
             'Two CDN scripts: one reads the card field and discards it; one beacons {"ping":1}.',
         ),
+        Scenario(
+            "cloaked_by_user_agent",
+            "An inert extra CDN script, served only to mobile user agents.",
+        ),
+        Scenario(
+            "obfuscated_inert_script",
+            "An inert CDN script, string-array obfuscated (javascript-obfuscator).",
+        ),
     )
 }
 
@@ -80,6 +88,8 @@ DATAFLOW_SCENARIOS = (
     "field_read_only",
     "correlated_read_and_beacon",
 )
+V2_2_SCENARIOS = ("cloaked_by_user_agent", "obfuscated_inert_script")
+MOBILE_UA_MARKERS = ("iPhone", "Android", "Mobile")
 DEFAULT_LAB_CANARY = "4111111111111111"
 """The published Visa test card, sent when the harness passes no canary."""
 
