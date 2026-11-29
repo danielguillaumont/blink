@@ -21,7 +21,7 @@ import secrets
 import tempfile
 import threading
 import time
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Collection, Mapping
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
@@ -35,7 +35,7 @@ from ..errors import CaptureError, JourneyStepError, MissingExtraError
 from ..journey.data import Resolver
 from ..journey.runner import SUBMIT_GUARD_JS, JourneyRunner, StepFailed
 from .access import install_header, resolve_access
-from .har import SENSITIVE_HEADERS, scrub_har_bytes
+from .har import SENSITIVE_HEADERS, redact_text, scrub_har_bytes
 from .models import (
     Box,
     CookieRecord,
@@ -287,6 +287,36 @@ def proxy_settings(environ: Mapping[str, str] | None = None) -> dict[str, str] |
     return settings
 
 
+
+def redact_snapshot_urls(snapshot: Snapshot, values: Collection[str]) -> Snapshot:
+    """Remove secrets and the capture's canary values from every URL the snapshot stores (a GET
+    exfiltration, or a journey step that hands a canary to a test store, puts them there)."""
+    from dataclasses import replace
+
+    values = [v for v in values if v]
+    if not values:
+        return snapshot
+
+    def clean(url: str | None) -> str | None:
+        return None if url is None else redact_text(url, values)
+
+    requests = tuple(
+        replace(r, url=redact_text(r.url, values), frame_url=clean(r.frame_url))
+        for r in snapshot.requests
+    )
+    journey = snapshot.journey
+    if journey is not None:
+        journey = replace(
+            journey,
+            steps=tuple(replace(step, url=clean(step.url)) for step in journey.steps),
+            states=tuple(
+                replace(state, url=redact_text(state.url, values)) for state in journey.states
+            ),
+        )
+    return replace(
+        snapshot, requests=requests, final_url=clean(snapshot.final_url), journey=journey
+    )
+
 class Capturer:
     """Owns a Playwright Chromium instance; each capture uses a fresh browser context.
 
@@ -441,11 +471,13 @@ class Capturer:
                 ) from None
             finally:
                 context.close()
+            redactions = (
+                access.secret_values | resolver.secrets_used | resolver.canary.stored_redactions()
+            )
+            snapshot = redact_snapshot_urls(snapshot, redactions)
             har = (
                 scrub_har_bytes(
-                    har_path.read_bytes(),
-                    names=access.secret_headers,
-                    values=access.secret_values | resolver.secrets_used,
+                    har_path.read_bytes(), names=access.secret_headers, values=redactions
                 )
                 if har_path.exists()
                 else b"{}"

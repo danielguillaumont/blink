@@ -63,6 +63,16 @@ send the PAN given as `&canary=PAN` (a 16-digit, Luhn-valid number in Blink's `4
 range; anything else is rejected), or the published test card `4111 1111 1111 1111` if none
 is given. The tests pass the run's canary this way.
 
+A scan without a harness (the daemon, the Docker demo) hands over its own canary instead: the
+journey of the target `blink init --lab` writes starts with
+`goto: /__lab/canary?pan={{canary.pan}}&next=/checkout`. That endpoint accepts only the same
+`411111` test numbers and only a relative `next`, keeps the number in memory (at most 256 runs),
+gives the browser a random `blink_lab_run` cookie (never the number) and redirects. The lab's
+CDN shares the shop's host, so it gets the cookie, and the canary scenarios send that run's
+number as their constant. Each profile's browser has its own cookie, so concurrent scans don't
+mix canaries. Blink removes the canary values from the URLs it stores (the HAR and the request
+list), so the number in that first URL isn't kept.
+
 `POST /__admin/reporting?endpoint=URL&mode=uri|to|both` makes the checkout also send a
 `Content-Security-Policy-Report-Only` that reports to a **loopback** `blink collect`
 (`report-uri`, `report-to` with `Reporting-Endpoints`, or both). Any other endpoint is
@@ -81,7 +91,8 @@ which narrows `BUILD_PLAN.md` section 5).
 - The v2.0 fixtures never read form fields. `reader.js` may **read** the card field, but only to
   discard the value at once: no storage, no transmission, nothing derived from it.
 - A fixture may **send** a canary-shaped value only as a constant, or as the test value the
-  harness passes through the lab's `canary` query parameter. It is never read from a form field.
+  harness passes through a lab query parameter: `canary` on `POST /__admin/scenario`, or `pan`
+  on `GET /__lab/canary` (below). It is never read from a form field.
 - No fixture both reads a field and transmits anything. `correlated_read_and_beacon` uses two
   separate scripts.
 - Payloads go only to the localhost sink. Card numbers are the published test numbers or
