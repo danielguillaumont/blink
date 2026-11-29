@@ -24,10 +24,24 @@ def config_parent() -> argparse.ArgumentParser:
 
 
 def register(subparsers: Any) -> None:
-    from . import capture, collect, doctor, init, inventory, lab, ops, record, report, scan, serve
+    from . import (
+        capture,
+        collect,
+        doctor,
+        init,
+        intel,
+        inventory,
+        lab,
+        ops,
+        record,
+        report,
+        scan,
+        serve,
+    )
 
     common = config_parent()
-    modules = (init, capture, lab, scan, inventory, ops, serve, collect, report, doctor, record)
+    modules = [init, capture, lab, scan, inventory, ops, serve, collect, intel, report, doctor]
+    modules.append(record)
     for module in modules:
         module.add_parser(subparsers, common)
 

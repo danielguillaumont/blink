@@ -1,0 +1,17 @@
+{
+  "results": [
+    {
+      "vulns": [
+        {
+          "id": "GHSA-gxr4-xjj5-5px2",
+          "modified": "2026-09-10T03:48:45.850954Z"
+        },
+        {
+          "id": "GHSA-jpcq-cgw6-v4j6",
+          "modified": "2026-09-10T03:48:45.809517Z"
+        }
+      ]
+    },
+    {}
+  ]
+}

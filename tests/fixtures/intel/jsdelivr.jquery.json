@@ -1,0 +1,46 @@
+{
+  "type": "npm",
+  "name": "jquery",
+  "tags": {
+    "beta": "4.0.0-rc.2",
+    "latest": "4.1.0",
+    "v3-latest": "3.8.0"
+  },
+  "versions": [
+    {
+      "version": "4.1.0",
+      "links": {
+        "self": "https://data.jsdelivr.com/v1/packages/npm/jquery@4.1.0",
+        "entrypoints": "https://data.jsdelivr.com/v1/packages/npm/jquery@4.1.0/entrypoints",
+        "stats": "https://data.jsdelivr.com/v1/stats/packages/npm/jquery@4.1.0"
+      }
+    },
+    {
+      "version": "3.7.1",
+      "links": {
+        "self": "https://data.jsdelivr.com/v1/packages/npm/jquery@3.7.1",
+        "entrypoints": "https://data.jsdelivr.com/v1/packages/npm/jquery@3.7.1/entrypoints",
+        "stats": "https://data.jsdelivr.com/v1/stats/packages/npm/jquery@3.7.1"
+      }
+    },
+    {
+      "version": "3.7.0",
+      "links": {
+        "self": "https://data.jsdelivr.com/v1/packages/npm/jquery@3.7.0",
+        "entrypoints": "https://data.jsdelivr.com/v1/packages/npm/jquery@3.7.0/entrypoints",
+        "stats": "https://data.jsdelivr.com/v1/stats/packages/npm/jquery@3.7.0"
+      }
+    },
+    {
+      "version": "3.4.1",
+      "links": {
+        "self": "https://data.jsdelivr.com/v1/packages/npm/jquery@3.4.1",
+        "entrypoints": "https://data.jsdelivr.com/v1/packages/npm/jquery@3.4.1/entrypoints",
+        "stats": "https://data.jsdelivr.com/v1/stats/packages/npm/jquery@3.4.1"
+      }
+    }
+  ],
+  "links": {
+    "stats": "https://data.jsdelivr.com/v1/stats/packages/npm/jquery"
+  }
+}
