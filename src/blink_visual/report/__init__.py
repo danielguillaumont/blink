@@ -123,9 +123,30 @@ def _scope(project: Project, store: Store, now: datetime) -> dict[str, Any]:
                     for profile in target.profiles
                     if (target.name, profile) in baselines
                 ],
+                "learned": _learned(project, target.name),
             }
         )
-    return {"config": project.config_path.name, "targets": targets}
+    return {
+        "config": project.config_path.name,
+        "learned_file": project.config.learned if project.learned else None,
+        "targets": targets,
+    }
+
+
+def _learned(project: Project, name: str) -> dict[str, Any] | None:
+    from ..learn import describe
+
+    learned = project.learned.get(name)
+    if learned is None:
+        return None
+    return {
+        "learned_at": learned.learned_at,
+        "captures": learned.captures,
+        "profiles": list(learned.profiles),
+        "rules": learned.rule_count,
+        "summary": describe(learned),
+        "structural": list(learned.structural),
+    }
 
 
 def _approval_records(store: Store) -> dict[str, dict[str, Any]]:

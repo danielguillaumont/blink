@@ -87,6 +87,21 @@
     </tr>
     {% else %}<tr><td colspan="6" class="muted">No targets configured.</td></tr>{% endfor %}
   </table>
+  {% if r.scope.learned_file %}
+  <h3>Learned volatility rules</h3>
+  <p>Values that differed between repeated baseline captures (<code>blink baseline --learn</code>) are masked before comparison. Learning masks values only: a new element, script, form field, iframe or destination is never learned. The rules are in <code>{{ r.scope.learned_file }}</code>.</p>
+  <table>
+    <tr><th>Target</th><th>Learned</th><th>Rules</th><th>Structural differences not learned</th></tr>
+    {% for t in r.scope.targets if t.learned %}
+    <tr>
+      <td>{{ t.name }}</td>
+      <td>{{ t.learned.learned_at }}<br><span class="muted">{{ t.learned.captures }} captures; {{ t.learned.profiles|join(', ') }}</span></td>
+      <td>{{ t.learned.summary|join('; ') }}</td>
+      <td>{% for line in t.learned.structural %}{{ line }}<br>{% else %}<span class="muted">none</span>{% endfor %}</td>
+    </tr>
+    {% endfor %}
+  </table>
+  {% endif %}
 </section>
 
 <section id="inventory">
