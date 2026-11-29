@@ -36,3 +36,6 @@ tests/.cache/
 demo-smoke-logs.txt
 blink-report/
 site/
+
+# Real-world validation stack: the generated Blink project
+deploy/realworld/.work/

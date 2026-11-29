@@ -1,0 +1,35 @@
+# Blink configuration for the local WooCommerce store (deploy/realworld, Phase 22).
+#
+# The journey is docs/recipes/woocommerce.md with the URL changed: product -> add to cart ->
+# checkout -> guest billing details, then Blink's dataflow autofill types the per-run canary
+# into the card fields. It stops before "Place order" (no submit step, no test_mode).
+version: 1
+store: .blink
+inventory: blink.inventory.yaml
+learned: blink.learned.yaml
+targets:
+  - name: woo-checkout
+    url: http://127.0.0.1:8090/product/blink-test-notebook/
+    profiles: [desktop-chrome, mobile-safari-ish]
+    payment_region: "#payment"
+    wait_for: "#payment"
+    timeout_s: 90
+    masks: [".woocommerce-notices-wrapper"]
+    dataflow:
+      enabled: true
+    test_data:
+      email: "{{faker.email}}"
+    journey:
+      - click: "button.single_add_to_cart_button"
+      - wait_for: ".woocommerce-message, .wc-block-components-notice-banner"
+      - goto: /checkout/
+      - wait_for: "form.checkout"
+      - fill: {selector: "#billing_first_name", value: "{{faker.first_name}}"}
+      - fill: {selector: "#billing_last_name", value: "{{faker.last_name}}"}
+      - fill: {selector: "#billing_address_1", value: "{{faker.street}}"}
+      - fill: {selector: "#billing_city", value: "{{faker.city}}"}
+      - fill: {selector: "#billing_postcode", value: "{{canary.postcode}}"}
+      - fill: {selector: "#billing_phone", value: "{{faker.phone}}"}
+      - fill: {selector: "#billing_email", value: "{{test_data.email}}"}
+      - wait_for: "#payment .payment_methods"
+      - capture: payment

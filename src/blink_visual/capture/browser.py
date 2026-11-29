@@ -49,6 +49,7 @@ from .models import (
     RequestRecord,
     ScriptRecord,
     Snapshot,
+    stable_script_url,
 )
 from .normalize import dom_hash, normalize_dom
 from .tls import inspect_tls
@@ -711,7 +712,10 @@ class Capturer:
         normalized = normalize_dom(page.content(), target.normalize)
         blobs["dom"] = store.put_blob(normalized.encode("utf-8"), "text/html")
         # Scripts seen at earlier ``capture`` states of a journey count too (inventory, 6.4.3).
-        scripts = self._scripts(frames_data + (extra_frames or []), recorder, store, warnings)
+        aliases: dict[str, str] = {}
+        scripts = self._scripts(
+            frames_data + (extra_frames or []), recorder, store, warnings, aliases
+        )
         forms, iframes = self._forms_and_iframes(frames_data)
         cookies = tuple(
             sorted(
@@ -742,7 +746,9 @@ class Capturer:
             for r in recorder.requests
         )
         viewport = page.viewport_size or {"width": 0, "height": 0}
-        dataflow = recorder.dataflow.record(page) if recorder.dataflow is not None else None
+        dataflow = (
+            recorder.dataflow.record(page, aliases) if recorder.dataflow is not None else None
+        )
         return Snapshot(
             id=new_snapshot_id(started),
             target=target.name,
@@ -787,7 +793,9 @@ class Capturer:
         recorder: _Recorder,
         store: Store,
         warnings: list[str],
+        aliases: dict[str, str] | None = None,
     ) -> tuple[ScriptRecord, ...]:
+        """The page's scripts; ``aliases`` receives raw URL -> stable key for ``blob:`` URLs."""
         records: dict[str, ScriptRecord] = {}
         seen_external: set[str] = set()
 
@@ -825,8 +833,11 @@ class Capturer:
                     else hashlib.sha256(body).hexdigest()
                 )
             ok = body is not None and status is not None and status < 400
-            records[url] = ScriptRecord(
-                url=url,
+            key = stable_script_url(url, body)
+            if key != url and aliases is not None:
+                aliases[url] = key
+            records[key] = ScriptRecord(
+                url=key,
                 inline=False,
                 frame_url=frame_url,
                 sha384=_sri(body) if body is not None else None,

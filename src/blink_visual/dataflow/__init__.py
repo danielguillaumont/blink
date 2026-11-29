@@ -19,6 +19,7 @@ from __future__ import annotations
 import json
 import secrets
 from collections import defaultdict
+from collections.abc import Mapping
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any
 from urllib.parse import urlsplit, urlunsplit
@@ -157,10 +158,12 @@ class DataflowSession:
             sends.extend(s for s in data.get("sends", []) if isinstance(s, dict))
         return reads, sends
 
-    def record(self, page: Page) -> DataflowRecord:
+    def record(self, page: Page, aliases: Mapping[str, str] | None = None) -> DataflowRecord:
+        """Build the record; ``aliases`` maps raw script URLs (``blob:`` UUIDs) to their stable
+        keys, so stack frames name the same script as the inventory does."""
         raw_reads, raw_sends = self._logs(page)
-        reads = _merge_reads(raw_reads)
-        sends = _merge_sends(raw_sends)
+        reads = _merge_reads(raw_reads, aliases or {})
+        sends = _merge_sends(raw_sends, aliases or {})
         callers: dict[str, set[str]] = defaultdict(set)
         for send in sends:
             callers[send.destination].update(send.scripts)
@@ -213,7 +216,11 @@ def _strings(value: Any) -> tuple[str, ...]:
     return tuple(str(v) for v in value if isinstance(v, str))[:6]
 
 
-def _merge_reads(raw: list[dict[str, Any]]) -> tuple[FieldRead, ...]:
+def _stack(value: Any, aliases: Mapping[str, str]) -> tuple[str, ...]:
+    return tuple(aliases.get(u) or strip_query(u) for u in _strings(value))
+
+
+def _merge_reads(raw: list[dict[str, Any]], aliases: Mapping[str, str]) -> tuple[FieldRead, ...]:
     merged: dict[tuple[str, str, str, tuple[str, ...], str, bool], FieldRead] = {}
     for item in raw:
         kind = str(item.get("kind") or "")
@@ -222,7 +229,7 @@ def _merge_reads(raw: list[dict[str, Any]]) -> tuple[FieldRead, ...]:
         read = FieldRead(
             field=str(item.get("field") or "input")[:200],
             kind=kind,
-            scripts=tuple(strip_query(u) for u in _strings(item.get("scripts"))),
+            scripts=_stack(item.get("scripts"), aliases),
             via=str(item.get("via") or "value"),
             frame_url=strip_query(str(item.get("frame") or "")),
             evaluated=bool(item.get("evaluated")),
@@ -237,7 +244,7 @@ def _merge_reads(raw: list[dict[str, Any]]) -> tuple[FieldRead, ...]:
     return tuple(sorted(merged.values(), key=lambda r: (r.at_ms, r.field)))
 
 
-def _merge_sends(raw: list[dict[str, Any]]) -> tuple[DataSend, ...]:
+def _merge_sends(raw: list[dict[str, Any]], aliases: Mapping[str, str]) -> tuple[DataSend, ...]:
     merged: dict[tuple[str, str, tuple[str, ...]], DataSend] = {}
     for item in raw:
         url = str(item.get("url") or "")
@@ -245,7 +252,7 @@ def _merge_sends(raw: list[dict[str, Any]]) -> tuple[DataSend, ...]:
         send = DataSend(
             api=str(item.get("api") or "other"),
             destination=destination[:500],
-            scripts=tuple(strip_query(u) for u in _strings(item.get("scripts"))),
+            scripts=_stack(item.get("scripts"), aliases),
             frame_url=strip_query(str(item.get("frame") or "")),
             evaluated=bool(item.get("evaluated")),
             count=int(item.get("count") or 1),
