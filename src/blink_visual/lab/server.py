@@ -84,6 +84,10 @@ class Lab:
         """Switch scenario; ``canary`` is the constant test PAN canary scenarios send."""
         self.state.set_scenario(name, canary)
 
+    def set_reporting(self, endpoint: str | None, mode: str = "uri") -> None:
+        """Make the checkout send a report-only CSP to a loopback collector (None: stop)."""
+        self.state.set_reporting(endpoint, mode)
+
     def start(self, timeout: float = 10.0) -> Lab:
         for server, sock in zip(self._servers, self._sockets, strict=True):
             thread = threading.Thread(

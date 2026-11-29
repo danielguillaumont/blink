@@ -13,6 +13,7 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from string import Template
 from typing import Any
+from urllib.parse import urlsplit
 
 from fastapi import FastAPI, HTTPException, Request, WebSocket, WebSocketDisconnect
 from fastapi.responses import (
@@ -66,7 +67,22 @@ class LabState:
     """Multi-step shop sessions: cart id -> progress flags. Never any customer data."""
     canary: str = DEFAULT_LAB_CANARY
     """The constant test card number the canary scenarios send (set by the test harness)."""
+    report_endpoint: str | None = None
+    """A loopback ``blink collect`` endpoint the checkout's report-only CSP reports to."""
+    report_mode: str = "uri"
+    """``uri`` (legacy report-uri), ``to`` (Reporting API) or ``both``."""
     _lock: threading.Lock = field(default_factory=threading.Lock, repr=False)
+
+    def set_reporting(self, endpoint: str | None, mode: str = "uri") -> None:
+        if mode not in REPORT_MODES:
+            raise ValueError(f"unknown report mode '{mode}'; use one of {', '.join(REPORT_MODES)}")
+        if endpoint is not None:
+            parts = urlsplit(endpoint)
+            if parts.scheme != "http" or parts.hostname not in {"127.0.0.1", "localhost"}:
+                raise ValueError("the lab reports only to a loopback http:// collector")
+        with self._lock:
+            self.report_endpoint = endpoint
+            self.report_mode = mode
 
     def set_scenario(self, name: str, canary: str | None = None) -> None:
         if name not in SCENARIOS:
@@ -86,6 +102,29 @@ def check_lab_canary(value: str) -> None:
         raise ValueError(
             f"the lab canary must be a 16-digit, Luhn-valid test number starting {TEST_BIN}"
         )
+
+
+REPORT_MODES = ("uri", "to", "both")
+
+
+def _report_only(state: LabState) -> dict[str, str]:
+    """Report-only CSP sent to a local collector (Phase 18 e2e); empty when not configured."""
+    endpoint = state.report_endpoint
+    if endpoint is None:
+        return {}
+    inline = f"'{sri(INLINE_CONFIG, 'sha256')}'"
+    policy = (
+        f"script-src 'self' {state.cdn_origin} {inline} 'report-sha256'; "
+        "connect-src 'self'; form-action 'self'"
+    )
+    headers = {}
+    if state.report_mode in {"uri", "both"}:
+        policy += f"; report-uri {endpoint}"
+    if state.report_mode in {"to", "both"}:
+        policy += "; report-to blink"
+        headers["Reporting-Endpoints"] = f'blink="{endpoint}"'
+    headers["Content-Security-Policy-Report-Only"] = policy
+    return headers
 
 
 def _csp(state: LabState, scenario: str) -> str | None:
@@ -112,6 +151,7 @@ def _security_headers(state: LabState, scenario: str) -> dict[str, str]:
     csp = _csp(state, scenario)
     if csp is not None:
         headers["Content-Security-Policy"] = csp
+    headers.update(_report_only(state))
     return headers
 
 
@@ -361,6 +401,14 @@ def build_shop(state: LabState) -> FastAPI:
         except ValueError as exc:
             raise HTTPException(400, str(exc)) from None
         return {"scenario": state.scenario, "scenarios": list(SCENARIOS)}
+
+    @app.post("/__admin/reporting")
+    def set_reporting(endpoint: str | None = None, mode: str = "uri") -> dict[str, object]:
+        try:
+            state.set_reporting(endpoint, mode)
+        except ValueError as exc:
+            raise HTTPException(400, str(exc)) from None
+        return {"endpoint": state.report_endpoint, "mode": state.report_mode}
 
     return app
 

@@ -18,6 +18,7 @@ from typing import Any
 from cryptography.exceptions import InvalidSignature
 
 from ..alerts import ACCEPTED, RESOLVED
+from ..config import TargetConfig
 from ..errors import BlinkError, StoreError
 from ..findings import Severity
 from ..inventory import Inventory, load_inventory, suggested_id
@@ -124,12 +125,58 @@ def _scope(project: Project, store: Store, now: datetime) -> dict[str, Any]:
                     if (target.name, profile) in baselines
                 ],
                 "learned": _learned(project, target.name),
+                "rum": _real_users(project, store, target),
             }
         )
     return {
         "config": project.config_path.name,
         "learned_file": project.config.learned if project.learned else None,
         "targets": targets,
+        "rum": any(t["rum"] for t in targets),
+    }
+
+
+def _real_users(project: Project, store: Store, target: TargetConfig) -> dict[str, Any] | None:
+    """Real-user telemetry from ``blink collect``: volumes, and scripts seen in the field."""
+    from ..capture.models import ScriptRecord
+    from ..inventory import load_inventory
+    from ..rum import KEYWORD_BLOCKED, origin, summarize
+    from ..rum.store import dropped, recent
+
+    days = project.config.collect.window_days
+    rows = recent(store, target.name, days=days)
+    if not rows:
+        return None
+    inventory = load_inventory(project.inventory_path)
+    scripts: dict[str, int] = {}
+    destinations: dict[str, int] = {}
+    for row in rows:
+        if row["kind"] == "csp-hash":
+            scripts[row["source"]] = scripts.get(row["source"], 0) + int(row["count"])
+        elif row["blocked"] and row["blocked"] not in KEYWORD_BLOCKED:
+            if row["directive"].startswith("script-src"):
+                scripts[row["blocked"]] = scripts.get(row["blocked"], 0) + int(row["count"])
+            else:
+                where = origin(row["blocked"])
+                destinations[where] = destinations.get(where, 0) + int(row["count"])
+
+    def approved(url: str) -> bool:
+        if inventory is None:
+            return False
+        entry = inventory.match(ScriptRecord(url=url, inline=False, frame_url=target.url))
+        return bool(entry and entry.approved)
+
+    volumes = summarize(rows)
+    return {
+        "window_days": days,
+        "volumes": volumes,
+        "reports": sum(volumes.values()),
+        "scripts": [
+            {"url": url, "reports": count, "approved": approved(url)}
+            for url, count in sorted(scripts.items())
+        ],
+        "destinations": [{"origin": o, "reports": n} for o, n in sorted(destinations.items())],
+        "dropped": dropped(store, target.name, days=days),
     }
 
 

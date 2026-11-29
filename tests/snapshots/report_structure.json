@@ -167,6 +167,7 @@
     "scope": {
       "config": "str",
       "learned_file": "null",
+      "rum": "bool",
       "targets": [
         {
           "baselines": [
@@ -183,6 +184,7 @@
           "profiles": [
             "str"
           ],
+          "rum": "null",
           "schedule": {
             "cron": "null",
             "interval": "str"

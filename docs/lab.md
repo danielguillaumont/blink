@@ -62,6 +62,11 @@ send the PAN given as `&canary=PAN` (a 16-digit, Luhn-valid number in Blink's `4
 range; anything else is rejected), or the published test card `4111 1111 1111 1111` if none
 is given. The tests pass the run's canary this way.
 
+`POST /__admin/reporting?endpoint=URL&mode=uri|to|both` makes the checkout also send a
+`Content-Security-Policy-Report-Only` that reports to a **loopback** `blink collect`
+(`report-uri`, `report-to` with `Reporting-Endpoints`, or both). Any other endpoint is
+rejected. Leave out `endpoint` to stop.
+
 ## Safety rules
 
 The lab triggers detection signals; it never demonstrates theft (`BUILD_PLAN_2X.md` section 4,

@@ -1,0 +1,35 @@
+[
+  {
+    "age": 53531,
+    "type": "csp-violation",
+    "url": "https://shop.example/checkout?session=abc123",
+    "user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+    "body": {
+      "blockedURL": "https://collect.evil.example/c?d=eyJjYyI6IjQxMTEifQ",
+      "columnNumber": 9,
+      "disposition": "report",
+      "documentURL": "https://shop.example/checkout?session=abc123",
+      "effectiveDirective": "connect-src",
+      "lineNumber": 14,
+      "originalPolicy": "script-src 'self'; connect-src 'self'; report-to blink",
+      "referrer": "https://shop.example/cart",
+      "sample": "",
+      "sourceFile": "https://shop.example/static/app.js?v=3",
+      "statusCode": 200
+    }
+  },
+  {
+    "age": 120,
+    "type": "csp-violation",
+    "url": "https://shop.example/checkout",
+    "user_agent": "Mozilla/5.0",
+    "body": {
+      "blockedURL": "https://cdn.unknown.example/lib/x.js",
+      "disposition": "enforce",
+      "documentURL": "https://shop.example/checkout",
+      "effectiveDirective": "script-src-elem",
+      "originalPolicy": "script-src 'self'",
+      "statusCode": 200
+    }
+  }
+]

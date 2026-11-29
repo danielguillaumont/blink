@@ -1,0 +1,16 @@
+{
+  "csp-report": {
+    "document-uri": "https://shop.example/checkout?step=payment",
+    "referrer": "",
+    "violated-directive": "script-src-elem",
+    "effective-directive": "script-src-elem",
+    "original-policy": "script-src 'self'; report-uri https://reports.shop.example/r/checkout",
+    "disposition": "report",
+    "blocked-uri": "inline",
+    "line-number": 12,
+    "column-number": 5,
+    "source-file": "https://shop.example/checkout?step=payment",
+    "status-code": 200,
+    "script-sample": ""
+  }
+}

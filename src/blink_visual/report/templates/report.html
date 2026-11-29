@@ -102,6 +102,21 @@
     {% endfor %}
   </table>
   {% endif %}
+  {% if r.scope.rum %}
+  <h3>Real-user telemetry</h3>
+  <p>CSP reports that customers' browsers sent to <code>blink collect</code> (report-only policy). They show what real visitors received, including anything served only to some of them.</p>
+  <table>
+    <tr><th>Target</th><th>Reports</th><th>Scripts seen in the field</th><th>Destinations reported</th></tr>
+    {% for t in r.scope.targets if t.rum %}
+    <tr>
+      <td>{{ t.name }}<br><span class="muted">last {{ t.rum.window_days }} days</span></td>
+      <td>{{ t.rum.reports }}<br><span class="muted">{% for kind, n in t.rum.volumes.items() %}{{ kind }}: {{ n }}{% if not loop.last %}; {% endif %}{% endfor %}{% if t.rum.dropped %}<br>dropped: {% for reason, n in t.rum.dropped.items() %}{{ reason }} {{ n }}{% if not loop.last %}, {% endif %}{% endfor %}{% endif %}</span></td>
+      <td>{% for s in t.rum.scripts %}<code>{{ s.url }}</code> ({{ s.reports }}) {% if s.approved %}<span class="badge ok">in inventory</span>{% else %}<span class="badge high">not in inventory</span>{% endif %}<br>{% else %}<span class="muted">none</span>{% endfor %}</td>
+      <td>{% for d in t.rum.destinations %}<code>{{ d.origin }}</code> ({{ d.reports }})<br>{% else %}<span class="muted">none</span>{% endfor %}</td>
+    </tr>
+    {% endfor %}
+  </table>
+  {% endif %}
 </section>
 
 <section id="inventory">

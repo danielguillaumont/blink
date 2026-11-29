@@ -1,0 +1,28 @@
+[
+  {
+    "age": 12,
+    "type": "csp-hash",
+    "url": "https://shop.example/checkout",
+    "user_agent": "Mozilla/5.0",
+    "body": {
+      "documentURL": "https://shop.example/checkout",
+      "subresourceURL": "https://cdn.example/lib/widget.js?v=7",
+      "hash": "sha256-47DEQpj8HBSa+/TImW+5JCeuQeRkm5NMpJWZG3hSuFU=",
+      "type": "subresource",
+      "destination": "script"
+    }
+  },
+  {
+    "age": 12,
+    "type": "csp-hash",
+    "url": "https://shop.example/checkout",
+    "user_agent": "Mozilla/5.0",
+    "body": {
+      "documentURL": "https://shop.example/checkout",
+      "subresourceURL": "https://shop.example/static/style.css",
+      "hash": "sha256-47DEQpj8HBSa+/TImW+5JCeuQeRkm5NMpJWZG3hSuFU=",
+      "type": "subresource",
+      "destination": "style"
+    }
+  }
+]

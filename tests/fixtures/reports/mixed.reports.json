@@ -1,0 +1,17 @@
+[
+  {"age": 1, "type": "deprecation", "url": "https://shop.example/checkout", "body": {"id": "x", "message": "old API"}},
+  "not a report",
+  {"type": "csp-violation"},
+  {"type": "csp-violation", "body": {"documentURL": "chrome-extension://abc/page.html", "effectiveDirective": "script-src"}},
+  {"type": "csp-hash", "body": {"documentURL": "https://shop.example/checkout", "subresourceURL": "https://cdn.example/a.js", "hash": "md5-nope"}},
+  {
+    "type": "csp-violation",
+    "url": "https://shop.example/checkout",
+    "body": {
+      "documentURL": "https://shop.example/checkout",
+      "effectiveDirective": "form-action",
+      "blockedURL": "https://pay.evil.example/submit",
+      "disposition": "report"
+    }
+  }
+]
