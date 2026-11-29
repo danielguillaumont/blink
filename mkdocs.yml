@@ -72,6 +72,7 @@ nav:
       - Troubleshooting capture: runbooks/troubleshooting-capture.md
   - Results:
       - Benchmarks: benchmarks.md
+      - "Real-world validation: WooCommerce": realworld-validation.md
       - Case study: case-study.md
   - Compliance and security:
       - PCI DSS mapping: pci-mapping.md

@@ -99,7 +99,7 @@ add_action(
 			$sources = array( '*', "'unsafe-inline'", "'unsafe-eval'" );
 		}
 		$policy = 'script-src ' . implode( ' ', array_filter( $sources ) )
-			. "; object-src 'none'; base-uri 'self'; frame-ancestors 'self'";
+			. "; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; frame-ancestors 'self'";
 		header( 'Content-Security-Policy: ' . $policy, false );
 		header( 'X-Content-Type-Options: nosniff' );
 		header( 'Referrer-Policy: strict-origin-when-cross-origin' );

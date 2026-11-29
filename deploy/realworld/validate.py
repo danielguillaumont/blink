@@ -373,15 +373,13 @@ def render(result: Result) -> str:
             continue
         if scenario == "clean":
             bad = [s for s in samples if s.error or s.changes()]
-            verdict = (
-                "no false positives" if not bad else f"**{len(bad)} false positive scan(s)**"
-            )
+            verdict = "no false positives" if not bad else f"**{len(bad)} false positive scan(s)**"
             expected = "no change findings"
             findings = [f for s in samples for f in s.changes()]
         else:
             hits = sum(1 for s in samples if s.detected())
-            verdict = f"detected {hits}/{len(samples)}" + ("" if hits == len(samples) else " âš ")
-            expected = " or ".join(f"{d}.{c} â‰¥ {m}" for d, c, m in EXPECTED[scenario])
+            verdict = f"detected {hits}/{len(samples)}" + ("" if hits == len(samples) else " ⚠")
+            expected = " or ".join(f"{d}.{c} ≥ {m}" for d, c, m in EXPECTED[scenario])
             findings = [f for s in samples for f in s.changes()]
         median = _median([s.duration_s for s in samples if not s.error])
         lines.append(
@@ -452,6 +450,10 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument("--check", action="store_true", help="exit 1 on a miss or false positive")
     parser.add_argument("--scenario", action="append", choices=SCENARIOS, help="limit scenarios")
     args = parser.parse_args(argv)
+    for stream in (sys.stdout, sys.stderr):  # the tables use ≥ and ⚠ (a Windows console is cp1252)
+        reconfigure = getattr(stream, "reconfigure", None)
+        if reconfigure is not None:
+            reconfigure(encoding="utf-8", errors="replace")
     if args.from_json:
         result = Result.from_json(args.from_json.read_text("utf-8"))
     else:

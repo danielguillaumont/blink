@@ -10,6 +10,10 @@ WooCommerce's classic checkout needs a cart: `/checkout/` redirects to `/cart/` 
 empty. This journey adds a product, fills the guest billing details and stops at the payment
 step, without placing the order.
 
+This journey is checked against a real store: WordPress 7.1, WooCommerce 11.3.1 and Storefront
+4.6.2 with the classic checkout, in the local stack in `deploy/realworld`. It works unchanged
+there (see [Real-world validation](../realworld-validation.md)).
+
 ```yaml
 targets:
   - name: woo-checkout
@@ -47,3 +51,23 @@ Notes:
   one, set `frame:` on the step, e.g. `frame: "iframe[name^=__privateStripeFrame]"`.
   Monitoring their scripts doesn't need any steps.
 - If country or state selects trigger an AJAX refresh, add `wait_ms: 1000` after them.
+
+After the first baseline, on a real store:
+
+- **Approve WooCommerce's card readers.** `checkout.min.js` serializes the checkout form, and
+  the card form's `jquery.payment` formatting (`credit-card-form.min.js`,
+  `jquery.payment.min.js`) reads the number, expiry and CVC. Until they're approved with
+  `blink approve ID --reads-payment-fields`, every scan raises `dataflow.field_read`. A
+  gateway with hosted fields in an iframe doesn't have this.
+- **Check the checkout's own CSP.** On the checkout, WordPress's
+  `send_frame_options_header()` sends `Content-Security-Policy: frame-ancestors 'self'` with
+  PHP's `header()` default `replace=true`, which removes any CSP a plugin sent earlier in the
+  request. A policy that's present on the home page can be missing on the payment page. Blink
+  records the checkout response's headers, so a `no-script-policy` weakness there is real.
+- **Fragment refreshes.** `fill` doesn't send `keydown`, so WooCommerce doesn't re-run
+  `update_order_review` after the journey fills the address. That keeps captures stable. To
+  exercise the refresh, add `press: {selector: "#billing_city", key: "End"}` and
+  `wait_ms: 1500` after the fills. WooCommerce queues a refresh on any key except Tab in an
+  address field, once every required address field is filled.
+- `--learn 3` learns the per-session `woocommerce-process-checkout-nonce` and the
+  order-attribution fields without hand-written rules.
