@@ -109,9 +109,13 @@ def test_canary_values_never_survive_redaction(prefix, suffix):
     c = Canary.generate()
     values = tuple(c.values().values())
     blob = {"evidence": {"body": prefix + " | ".join(values) + suffix}}
-    out = json.dumps(Redactor(canaries=values).value(blob), ensure_ascii=False)
+    # Check the redacted text itself: a JSON dump escapes control characters as backslash-u
+    # sequences, which can spell a short canary (a CVC like "018") by coincidence.
+    out = Redactor(canaries=values).value(blob)["evidence"]["body"]
     for value in values:
-        assert value not in out
+        # The random text around the values may itself contain a short value; nothing beyond
+        # those chance occurrences may survive.
+        assert out.count(value) <= prefix.count(value) + suffix.count(value), (value, out)
 
 
 # -- payload and request -----------------------------------------------------------------

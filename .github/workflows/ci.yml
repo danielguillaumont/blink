@@ -35,6 +35,26 @@ jobs:
       - name: MCP and explain with their extras installed
         run: python -m pytest -q -p no:cacheprovider --no-cov tests/test_mcp.py tests/test_explain.py
 
+  eval:
+    name: Evaluation harness (reduced N)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+          cache: pip
+      - run: python -m pip install -e ".[dev,capture,server]"
+      - run: python -m playwright install --with-deps chromium
+      - name: Every lab scenario, once per configuration; fail on any miss or false positive
+        run: python eval/blink_eval.py --n 1 --check --json eval-results.json
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: eval-results
+          path: eval-results.json
+          if-no-files-found: ignore
+
   test:
     name: Tests / Python ${{ matrix.python }} / ${{ matrix.os }}
     runs-on: ${{ matrix.os }}
