@@ -730,7 +730,7 @@ does:
 - **Delivered:**
   - GitHub settings: new description, homepage (the docs site) and 20 topics; the floating
     `v2` tag moved to v2.6.0.
-  - README restructured to 174 lines: *At a glance*, the canary GIF near the top, a tech-stack
+  - README restructured to 184 lines: *At a glance*, the canary GIF near the top, a tech-stack
     line, *Project highlights* (architecture, measured tests and coverage, CI/CD, ADRs, threat
     model, review) and a shorter honest-limitations section. The real-world line now quotes the
     measured median scan time (18–20 s) instead of "about 12–25 s".

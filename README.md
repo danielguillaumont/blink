@@ -87,8 +87,18 @@ written to be tested; [read them honestly](docs/benchmarks.md#reading-these-numb
 
 For engineers who want to look under the hood:
 
+```mermaid
+flowchart LR
+    D[blink daemon / CI] --> C["Capture<br/>headless Chromium, canaries"] --> P[Payment page]
+    C --> S[("Evidence store<br/>SQLite + blobs")] --> DET["Detectors +<br/>YAML rules"]
+    DET --> A[Alerts] --> K["Slack · SIEM · OTLP"]
+    A --> L[("Signed ledger")]
+    S --> R["Dashboard · signed report"]
+    L --> R
+```
+
 - **Architecture:** capture → detectors and a YAML rule engine → alerts and sinks, over a
-  content-addressed evidence store and a signed ledger ([diagram and module map](docs/architecture.md)).
+  content-addressed evidence store and a signed ledger ([full diagram and module map](docs/architecture.md)).
 - **Tests:** 1,031 tests (pytest and Hypothesis) with 94% statement and branch coverage, measured on
   2026-11-29. CI runs them on Ubuntu (Python 3.11 and 3.12) and Windows (browser tests on Linux
   only). Browser tests drive the real lab in Chromium, and the 1.0 `blink compare` output is
