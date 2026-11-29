@@ -51,7 +51,19 @@ EXPECTED: dict[str, list[tuple[str, str, Severity]]] = {
     "canary_ws_hex": [("scripts", "added", H), ("network", "new_destination", M)],
     "field_read_only": [("scripts", "added", H)],
     "correlated_read_and_beacon": [("scripts", "added", H), ("network", "new_destination", M)],
+    # Phase 17. The cloaked script reaches only the mobile profile (see BY_PROFILE).
+    "cloaked_by_user_agent": [],
+    "obfuscated_inert_script": [("scripts", "added", H), ("scripts", "sri_missing", M)],
 }
+BY_PROFILE: dict[str, dict[str, list[tuple[str, str, Severity]]]] = {
+    "cloaked_by_user_agent": {
+        "mobile-safari-ish": [("scripts", "added", H), ("scripts", "sri_missing", M)],
+    },
+}
+
+
+def expected(scenario: str, profile: str) -> list[tuple[str, str, Severity]]:
+    return BY_PROFILE.get(scenario, {}).get(profile, EXPECTED[scenario])
 
 
 def test_expectations_cover_every_scenario():
@@ -90,10 +102,11 @@ def test_scenario_matrix(baselined, lab, capturer, scenario, profile):
     detail = "\n".join(
         f"{f.severity.label} {f.detector}.{f.change_type} {f.subject}" for f in report.findings
     )
-    for detector, change_type, minimum in EXPECTED[scenario]:
+    wanted = expected(scenario, profile)
+    for detector, change_type, minimum in wanted:
         assert (detector, change_type) in found, f"missing {detector}.{change_type}:\n{detail}"
         assert found[(detector, change_type)] >= minimum, detail
-    if not EXPECTED[scenario]:
+    if not wanted:
         assert [f for f in report.findings if f.severity >= Severity.LOW] == [], detail
         assert report.exit_code == 0
     else:

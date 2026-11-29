@@ -5,6 +5,8 @@ from importlib.resources import files
 
 import pytest
 
+from blink_visual.jsanalysis.deobfuscate import deobfuscate
+
 pytest.importorskip("fastapi")
 from fastapi.testclient import TestClient
 
@@ -139,12 +141,17 @@ FORBIDDEN_JS = [
 ]
 
 
-@pytest.mark.parametrize("name", ["app.js", "app_modified.js", "widget.js", "analytics.js"])
+INERT = ["app.js", "app_modified.js", "widget.js", "analytics.js", "cloaked.js", "obfuscated.js"]
+
+
+@pytest.mark.parametrize("name", INERT)
 def test_lab_scripts_are_not_skimmers(name):
-    source = ASSETS.joinpath(name).read_text("utf-8")
-    for pattern in FORBIDDEN_JS:
-        assert not re.search(pattern, source), f"{name} matches forbidden pattern {pattern}"
-    for beacon in re.findall(r"sendBeacon\(([^)]*)\)", source):
+    raw = ASSETS.joinpath(name).read_text("utf-8")
+    # Obfuscated fixtures are checked as written and as Blink deobfuscates them.
+    for source in (raw, deobfuscate(raw).text):
+        for pattern in FORBIDDEN_JS:
+            assert not re.search(pattern, source), f"{name} matches forbidden pattern {pattern}"
+    for beacon in re.findall(r"sendBeacon\(([^)]*)\)", raw):
         assert beacon.endswith("'{\"ping\":1}'"), "beacons must send only the constant payload"
 
 
@@ -182,8 +189,7 @@ def _code(name: str) -> str:
 
 def test_every_lab_script_has_a_safety_policy():
     names = {p.name for p in ASSETS.iterdir() if p.name.endswith(".js")}
-    v2 = {"app.js", "app_modified.js", "widget.js", "analytics.js"}
-    assert names == v2 | READ_AND_DISCARD | CONSTANT_SENDERS
+    assert names == set(INERT) | READ_AND_DISCARD | CONSTANT_SENDERS
 
 
 @pytest.mark.parametrize("name", sorted(READ_AND_DISCARD))
