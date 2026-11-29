@@ -69,6 +69,18 @@ def add_parser(subparsers: Any, common: argparse.ArgumentParser) -> None:
         help="authorize the URL but do not pin the content hash (content changes legitimately)",
     )
     approve_parser.add_argument("--notes", default=None, help="free-text notes")
+    approve_parser.add_argument(
+        "--reads-payment-fields",
+        action="store_true",
+        help="authorize the script to read card fields (silences dataflow.field_read for it)",
+    )
+    approve_parser.add_argument(
+        "--data-destination",
+        action="append",
+        default=None,
+        metavar="URL",
+        help="a URL prefix this script may send card data to (repeatable)",
+    )
     approve_parser.set_defaults(handler=run_approve)
 
     csp = subparsers.add_parser(
@@ -202,6 +214,8 @@ def approve_entries(
     approved_by: str,
     dynamic: bool = False,
     notes: str | None = None,
+    reads_payment_fields: bool | None = None,
+    data_destinations: list[str] | None = None,
 ) -> list[InventoryEntry]:
     """Approve inventory ids (adding scripts seen in snapshots), save and ledger them."""
     inventory = _load(project)
@@ -225,6 +239,8 @@ def approve_entries(
                 approved_by=approved_by,
                 dynamic=dynamic,
                 notes=notes,
+                reads_payment_fields=reads_payment_fields,
+                data_destinations=data_destinations,
             )
         )
     if unknown:
@@ -247,6 +263,8 @@ def approve_entries(
                     "justification": entry.justification,
                     "owner": entry.owner,
                     "approved_by": entry.approved_by,
+                    "reads_payment_fields": entry.reads_payment_fields,
+                    "data_destinations": entry.data_destinations,
                 },
                 at=entry.approved_at or "",
             )
@@ -264,10 +282,16 @@ def run_approve(args: argparse.Namespace) -> int:
         approved_by=approved_by,
         dynamic=args.dynamic,
         notes=args.notes,
+        reads_payment_fields=True if args.reads_payment_fields else None,
+        data_destinations=args.data_destination,
     )
     for entry in entries:
         pin = "content hash not pinned" if not entry.pinned else "content hash pinned"
         print(f"Approved {entry.id} ({pin}) by {entry.approved_by} at {entry.approved_at}")
+        if entry.reads_payment_fields:
+            print("  may read payment fields")
+        for destination in entry.data_destinations:
+            print(f"  may send card data to {destination}")
     return 0
 
 

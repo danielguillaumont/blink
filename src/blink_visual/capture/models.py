@@ -219,6 +219,83 @@ class JourneyRecord:
 
 
 @dataclass(frozen=True)
+class FieldRead:
+    """A script read a watched form field (Phase 16 instrumentation). Never the value."""
+
+    field: str
+    """A description of the field, e.g. ``input[autocomplete=cc-number]``."""
+    kind: str
+    """``pan``, ``cvc``, ``expiry``, ``cardholder``, ``email``, ``name``, ``postcode``..."""
+    scripts: tuple[str, ...]
+    """Distinct script URLs on the call stack, innermost first (inline code: the page URL)."""
+    via: str = "value"
+    frame_url: str = ""
+    evaluated: bool = False
+    """The stack went through ``eval``/``Function``: attribution is less certain."""
+    count: int = 1
+    at_ms: int = 0
+
+    @property
+    def payment(self) -> bool:
+        return self.kind in {"pan", "cvc", "expiry", "cardholder"}
+
+
+@dataclass(frozen=True)
+class DataSend:
+    """A script called an API that sends data (``fetch``, ``sendBeacon``, ``img.src``...)."""
+
+    api: str
+    destination: str
+    """The destination URL without its query string or fragment."""
+    scripts: tuple[str, ...]
+    frame_url: str = ""
+    evaluated: bool = False
+    count: int = 1
+    at_ms: int = 0
+
+    @property
+    def origin(self) -> str | None:
+        return origin_of(self.destination)
+
+
+@dataclass(frozen=True)
+class CanaryMatch:
+    """A canary value found in outgoing traffic (network layer, so it can't be hidden)."""
+
+    field: str
+    """The canary field (``pan``, ``email``...). The value itself is never stored."""
+    destination: str
+    """Destination URL without query string or fragment."""
+    location: str
+    """``url``, ``header:<name>``, ``body`` or ``websocket``."""
+    chain: tuple[str, ...]
+    """Decoding transforms from the outermost layer inwards (``()`` for the raw value)."""
+    method: str = "GET"
+    resource_type: str = "other"
+    scripts: tuple[str, ...] = ()
+    """Scripts that called the sending API for this destination, if the hooks saw it."""
+
+    @property
+    def origin(self) -> str | None:
+        return origin_of(self.destination)
+
+
+@dataclass(frozen=True)
+class DataflowRecord:
+    """What the canary run saw: fields filled, field reads, sends and canary matches."""
+
+    instrumented: bool = True
+    filled: tuple[str, ...] = ()
+    """Kinds of the fields Blink filled with canary values."""
+    reads: tuple[FieldRead, ...] = ()
+    sends: tuple[DataSend, ...] = ()
+    matches: tuple[CanaryMatch, ...] = ()
+    inspected: int = 0
+    """Outgoing requests and WebSocket frames searched for the canary."""
+    notes: tuple[str, ...] = ()
+
+
+@dataclass(frozen=True)
 class Snapshot:
     """Manifest of one capture. Large artifacts are referenced by blob digest."""
 
@@ -248,3 +325,4 @@ class Snapshot:
     schema_version: int = SNAPSHOT_SCHEMA_VERSION
     meta: dict[str, str] = field(default_factory=dict)
     journey: JourneyRecord | None = None
+    dataflow: DataflowRecord | None = None

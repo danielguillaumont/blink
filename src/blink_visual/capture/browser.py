@@ -6,7 +6,9 @@ transitions while screenshotting, masked volatile regions, a wait strategy of
 load + network idle + an optional selector, then a short settle delay.
 
 Privacy: form field *values* are never read; cookies are recorded by name and flags only;
-credential and cookie headers are scrubbed from the HAR and dropped from the header set.
+credential and cookie headers are scrubbed from the HAR and dropped from the header set. With
+``dataflow`` on, request bodies are held in memory only long enough to search them for the
+run's canary values (see ``blink_visual.dataflow``).
 """
 
 from __future__ import annotations
@@ -19,7 +21,7 @@ import secrets
 import tempfile
 import threading
 import time
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
@@ -27,6 +29,7 @@ from types import TracebackType
 from typing import TYPE_CHECKING, Any, cast
 from urllib.parse import urlsplit
 
+from ..canary import Canary
 from ..config import ProfileConfig, TargetConfig
 from ..errors import CaptureError, JourneyStepError, MissingExtraError
 from ..journey.data import Resolver
@@ -61,6 +64,7 @@ if TYPE_CHECKING:
         Response,
     )
 
+    from ..dataflow import DataflowSession
     from ..store import Store
 
 MAX_SCRIPT_BYTES = 5 * 1024 * 1024
@@ -188,6 +192,8 @@ class _Recorder:
     initiators: dict[str, Initiator] = field(default_factory=dict)
     document: Response | None = None
     """The latest main-frame document response (a journey navigates several times)."""
+    dataflow: DataflowSession | None = None
+    """Canary tracing for this capture, when the target enables ``dataflow``."""
 
     def on_request(self, request: Any) -> None:
         try:
@@ -288,6 +294,8 @@ class Capturer:
 
     def __init__(self, *, headless: bool = True) -> None:
         self.headless = headless
+        self.canary_factory: Callable[[], Canary] = Canary.generate
+        """Makes each capture's canary values (tests replace it to know the canary)."""
         self._playwright: Playwright | None = None
         self._browser: Browser | None = None
         self._borrowed = False
@@ -355,7 +363,13 @@ class Capturer:
         warnings: list[str] = []
         recorder = _Recorder()
         access = resolve_access(target, profile_proxy=profile.proxy)
-        resolver = Resolver(test_data=target.test_data, target=target.name)
+        resolver = Resolver(
+            test_data=target.test_data, target=target.name, canary=self.canary_factory()
+        )
+        if target.dataflow.enabled:
+            from ..dataflow import DataflowSession
+
+            recorder.dataflow = DataflowSession(target.dataflow, resolver.canary)
         with tempfile.TemporaryDirectory(prefix="blink-har-") as tmp:
             har_path = Path(tmp) / "network.har"
             context = self.browser.new_context(
@@ -377,6 +391,9 @@ class Capturer:
                 install_header(context, access)
                 if target.journey and not target.test_mode:
                     context.add_init_script(SUBMIT_GUARD_JS)
+                if recorder.dataflow is not None:
+                    recorder.dataflow.install(context)
+                    context.on("request", recorder.dataflow.on_request)
                 page = context.new_page()
                 page.set_default_timeout(deadline.remaining_ms())
                 cdp = context.new_cdp_session(page)
@@ -386,6 +403,8 @@ class Capturer:
                 page.on("requestfailed", recorder.on_request_failed)
                 page.on("response", recorder.on_response)
                 page.on("websocket", recorder.on_websocket)
+                if recorder.dataflow is not None:
+                    page.on("websocket", recorder.dataflow.on_websocket)
                 try:
                     response = page.goto(
                         target.url, wait_until="load", timeout=deadline.remaining_ms()
@@ -612,6 +631,10 @@ class Capturer:
                 warnings.append(f"wait_for selector {target.wait_for!r} never appeared")
         if target.settle_ms:
             page.wait_for_timeout(target.settle_ms)
+        filled: list[Any] = []
+        if recorder.dataflow is not None:
+            filled = recorder.dataflow.autofill(page, deadline.remaining_ms())
+            recorder.dataflow.observe(page, deadline.remaining_ms())
 
         frames_data: list[tuple[str, dict[str, Any]]] = []
         for frame in page.frames:
@@ -626,7 +649,7 @@ class Capturer:
         if mask_selectors:
             for group in page.evaluate(BOXES_JS, mask_selectors):
                 mask_boxes.extend(b for b in map(_box, group) if b is not None)
-        masks = [page.locator(selector) for selector in mask_selectors]
+        masks = [page.locator(selector) for selector in mask_selectors] + filled
         shot_kwargs: dict[str, Any] = {
             "animations": "disabled",
             "caret": "hide",
@@ -695,6 +718,7 @@ class Capturer:
             for r in recorder.requests
         )
         viewport = page.viewport_size or {"width": 0, "height": 0}
+        dataflow = recorder.dataflow.record(page) if recorder.dataflow is not None else None
         return Snapshot(
             id=new_snapshot_id(started),
             target=target.name,
@@ -717,6 +741,7 @@ class Capturer:
             payment_region=region,
             masks=tuple(mask_boxes),
             warnings=tuple(warnings),
+            dataflow=dataflow,
         )
 
     @staticmethod

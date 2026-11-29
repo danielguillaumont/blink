@@ -14,6 +14,7 @@ from collections.abc import Iterable
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Literal
+from urllib.parse import urlsplit
 
 import yaml
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator
@@ -48,6 +49,10 @@ class InventoryEntry(BaseModel):
     approved_by: str = ""
     approved_at: str | None = None
     notes: str = ""
+    reads_payment_fields: bool = False
+    """Whether this script is authorized to read card fields (``dataflow.field_read``)."""
+    data_destinations: list[str] = Field(default_factory=list)
+    """URL prefixes this script may send card data to (``dataflow.exfiltration``)."""
 
     @field_validator("url_pattern")
     @classmethod
@@ -184,6 +189,8 @@ def approve(
     approved_by: str,
     dynamic: bool = False,
     notes: str | None = None,
+    reads_payment_fields: bool | None = None,
+    data_destinations: list[str] | None = None,
     now: datetime | None = None,
 ) -> InventoryEntry:
     for name, value in (("justification", justification), ("owner", owner)):
@@ -202,6 +209,14 @@ def approve(
         update["expected_hash"] = DYNAMIC
     if notes is not None:
         update["notes"] = notes
+    if reads_payment_fields is not None:
+        update["reads_payment_fields"] = reads_payment_fields
+    if data_destinations is not None:
+        for destination in data_destinations:
+            parts = urlsplit(destination)
+            if parts.scheme not in {"http", "https", "ws", "wss"} or not parts.hostname:
+                raise BlinkError(f"--data-destination must be an http(s) URL, got {destination!r}")
+        update["data_destinations"] = sorted({*entry.data_destinations, *data_destinations})
     return entry.model_copy(update=update)
 
 

@@ -80,8 +80,9 @@ class Lab:
     def checkout_url(self) -> str:
         return f"{self.state.shop_origin}/checkout"
 
-    def set_scenario(self, name: str) -> None:
-        self.state.set_scenario(name)
+    def set_scenario(self, name: str, canary: str | None = None) -> None:
+        """Switch scenario; ``canary`` is the constant test PAN canary scenarios send."""
+        self.state.set_scenario(name, canary)
 
     def start(self, timeout: float = 10.0) -> Lab:
         for server, sock in zip(self._servers, self._sockets, strict=True):
