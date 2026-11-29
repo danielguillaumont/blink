@@ -5,6 +5,38 @@ Status of each phase in [`BUILD_PLAN.md`](https://github.com/danielguillaumont/b
 [`BUILD_PLAN_2X.md`](https://github.com/danielguillaumont/blink/blob/main/BUILD_PLAN_2X.md)
 (v2.x, Phases 13–21). One branch and one PR per phase.
 
+## Status (2026-11-29): Phases 0–7 and 13–21 complete; v2.5.0 released
+
+**What shipped.** Every phase in both build plans except Phase 8 (Microsoft Sentinel, below)
+is merged through a PR with green CI and tagged:
+
+| Release | Phases | Highlights |
+|---|---|---|
+| v2.0.0 | 0–7 | Payment-page monitor, inventory, ledger, alerts, dashboard, signed report |
+| v2.1.0 | 13–15 | Distribution and docs site, synthetic journeys, learned baselines |
+| v2.2.0 | 16–17 | Canary data-flow tracing; deobfuscation, YARA, cloaking detection |
+| v2.3.0 | 18 | Reporting API collector (`blink collect`), `blink csp simulate` |
+| v2.4.0 | 19 | Threat intel and provenance (jsDelivr, OSV, RDAP, IoCs) |
+| v2.5.0 | 20–21 | Splunk, Elastic and OTLP sinks; Sigma rules; signed evidence bundles; read-only MCP server; `blink explain`; evaluation harness, benchmarks, case study |
+
+**What was skipped or is partial** (each one is also listed under its phase):
+
+- **Phase 8 (Microsoft Sentinel):** not started; it needs a paid Azure subscription
+  (ACTION NEEDED §4).
+- **The TestPyPI clean-install criterion (Phase 13)** waits on Trusted Publishing (§1).
+- **The live `blink explain` call (Phase 20)** waits on an API key (§2).
+- **Reporting API (`report-to`) and `csp-hash` delivery tests (Phase 18)** are xfail: the
+  headless Chromium here never delivered Reporting API uploads. Both formats are covered by
+  contract tests.
+- **Browser tests** run on Linux CI and locally, and are skipped on the Windows CI leg.
+
+**What you need to do next,** in order of value:
+
+1. Set up PyPI Trusted Publishing (§1). The next tag then publishes `blink-checkout`.
+2. Move the floating `v2` tag to v2.5.0 so the GitHub Action picks up 2.x (§3).
+3. Optionally, run the live `explain` check once with your API key (§2).
+4. When you want Sentinel, provide an Azure subscription and say so (§4).
+
 ## ACTION NEEDED
 
 These steps need the maintainer's own accounts. Nothing else is blocked on them.
@@ -43,6 +75,26 @@ ANTHROPIC_API_KEY=... BLINK_LIVE_AI=1 pytest -q tests/test_explain.py::test_live
 ```
 
 Don't add the key to CI unless you want every run billed.
+
+### 3. Move the floating `v2` tag (GitHub Action users)
+
+`uses: danielguillaumont/blink@v2` still resolves to v2.0.0, because moving a published tag
+needs a force-push, which was left to you:
+
+```bash
+git fetch --tags
+git tag -f -a v2 v2.5.0^{} -m "Blink v2 (GitHub Action major version)"
+git push -f origin v2
+```
+
+### 4. Phase 8: Microsoft Sentinel (needs Azure)
+
+This is not started, as instructed: it needs a paid Azure subscription with a Log Analytics
+workspace, a data collection endpoint and rule, and an app registration (or managed identity)
+holding the *Monitoring Metrics Publisher* role. The `[sentinel]` extra
+(`azure-identity`, `azure-monitor-ingestion`) is reserved in `pyproject.toml`. Until then, the
+Phase 20 `otlp` and `elastic` sinks, or syslog/CEF, can feed Sentinel through an Azure
+Monitor agent or an OpenTelemetry Collector.
 
 ## Phase 0: Reset and hygiene
 
