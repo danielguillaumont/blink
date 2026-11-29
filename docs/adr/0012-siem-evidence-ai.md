@@ -57,7 +57,7 @@ and `pyproject.toml` named `mcp>=1.2,<2`, but the current SDK is 2.x.
   quality job installs both, runs mypy and pip-audit over them, and runs their tests. The
   test matrix runs without them and checks that the features skip cleanly.
 - The live Anthropic call can't run in CI without a key. Its test is skipped unless
-  `ANTHROPIC_API_KEY` and `BLINK_LIVE_AI=1` are set (see ACTION NEEDED in `docs/progress.md`).
+  `ANTHROPIC_API_KEY` and `BLINK_LIVE_AI=1` are set (see "Optional follow-ups" in `docs/progress.md`).
 - A run's canary values are never stored, so `explain` can't pass them to the redactor for
   an old finding. It removes them by shape instead: the test PAN range, any Luhn-valid number,
   the canary e-mail, name, postcode and phone, also inside base64 or hex. It also removes the

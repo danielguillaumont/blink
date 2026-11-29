@@ -434,7 +434,7 @@ def test_cli_with_fake_client(project, capsys, monkeypatch):
 
 @pytest.mark.skipif(
     not (os.environ.get("ANTHROPIC_API_KEY") and os.environ.get("BLINK_LIVE_AI") == "1"),
-    reason="live Anthropic call needs ANTHROPIC_API_KEY and BLINK_LIVE_AI=1 (ACTION NEEDED)",
+    reason="live Anthropic call needs ANTHROPIC_API_KEY and BLINK_LIVE_AI=1 (docs/progress.md)",
 )
 def test_live_explain(project):  # pragma: no cover - needs credentials
     with project.open_store() as store:

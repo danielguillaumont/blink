@@ -23,30 +23,45 @@ is merged through a PR with green CI and tagged:
 **What was skipped or is partial** (each one is also listed under its phase):
 
 - **Phase 8 (Microsoft Sentinel):** not started; it needs a paid Azure subscription
-  (ACTION NEEDED §4).
-- **The TestPyPI clean-install criterion (Phase 13)** waits on Trusted Publishing (§1).
-- **The live `blink explain` call (Phase 20)** waits on an API key (§2).
+  (see *Optional follow-ups* below).
+- **The TestPyPI clean-install criterion (Phase 13)** waits on Trusted Publishing
+  (ACTION NEEDED §3).
+- **The live `blink explain` call (Phase 20)** waits on an API key (*Optional follow-ups*).
 - **Reporting API (`report-to`) and `csp-hash` delivery tests (Phase 18)** are still xfail
   after the Phase 23 retry. Chromium 159 generates and queues the reports but never uploads
   them in any mode tried, headed included (see `docs/review-2026-11.md`). A new test covers
   everything up to the upload, and both formats are covered by contract tests.
 - **Browser tests** run on Linux CI and locally, and are skipped on the Windows CI leg.
 
-**What you need to do next,** in order of value:
-
-1. Set up PyPI Trusted Publishing (§1). The next tag then publishes `blink-checkout`.
-2. Move the floating `v2` tag to v2.6.0 so the GitHub Action picks up 2.x (§3).
-3. Optionally, run the live `explain` check once with your API key (§2).
-4. When you want Sentinel, provide an Azure subscription and say so (§4).
-5. Note two 2.6.0 behaviour changes for existing users (§5): `blink evidence verify` without
-   a pinned key now exits 2 (`UNPINNED`), and SIEM sinks with credentials refuse plain
-   `http://` to non-loopback hosts.
+**Done on 2026-11-29 (presentation polish, no version tag):** the floating `v2` tag now points
+at v2.6.0 (`fd7b1db`), so `uses: danielguillaumont/blink@v2` runs 2.6.0. The repository
+description, homepage and topics are set. The README was restructured (see
+*Presentation polish* at the end of this file).
 
 ## ACTION NEEDED
 
-These steps need the maintainer's own accounts. Nothing else is blocked on them.
+Only these three steps are left, and each needs your own GitHub or PyPI account. Nothing else
+is blocked on them.
 
-### 1. PyPI and TestPyPI Trusted Publishing (Phase 13)
+### 1. Upload the social preview image
+
+GitHub doesn't expose this setting through the API or `gh`, so it has to be done in the browser.
+
+1. Open <https://github.com/danielguillaumont/blink/settings>.
+2. Under **General → Social preview**, click **Edit → Upload an image…**.
+3. Choose `assets/social-preview.png` from your clone (1280×640 PNG; regenerate it with
+   `python scripts/make_social_preview.py`).
+4. Check the preview by pasting the repository URL into a chat app or
+   <https://www.opengraph.xyz/>.
+
+### 2. Pin Blink on your GitHub profile
+
+1. Open <https://github.com/danielguillaumont>.
+2. In the **Pinned** section (or **Popular repositories** if nothing is pinned yet), click
+   **Customize your pins**.
+3. Tick **blink**, drag it to the first position, and click **Save pins**.
+
+### 3. PyPI and TestPyPI Trusted Publishing (Phase 13)
 
 The workflow `.github/workflows/pypi.yml` is ready. Until the steps below are done, its publish
 jobs are **skipped** (gated by repository variables), so release tags stay green and nothing is
@@ -59,16 +74,20 @@ uploaded. Full detail is in [releasing.md](releasing.md).
 2. **GitHub.** Go to *Settings → Environments → New environment* and create `testpypi`. Then,
    under *Settings → Secrets and variables → Actions → Variables*, add the repository variable
    `TESTPYPI_PUBLISH` = `true`.
-3. **Dry run.** Run `gh workflow run pypi.yml -f tag=<latest tag>`. The jobs *Publish to TestPyPI*
+3. **Dry run.** Run `gh workflow run pypi.yml -f tag=v2.6.0`. The jobs *Publish to TestPyPI*
    and *Clean install from TestPyPI* must be green. This completes the Phase 13 criterion "the
    TestPyPI install works in a clean CI venv", which is currently skipped.
 4. **PyPI.** At <https://pypi.org>, add the same pending publisher with environment `pypi`.
    Create the GitHub environment `pypi`, preferably with yourself as a required reviewer. Add
    the variable `PYPI_PUBLISH` = `true`.
-5. **First upload.** The next pushed version tag publishes to PyPI. PyPI versions can't be
-   overwritten, so the upload happens only on a tag push, never on a manual re-run.
+5. **First upload.** The next pushed version tag (for example `v2.6.1`) publishes to PyPI. PyPI
+   versions can't be overwritten, so the upload happens only on a tag push, never on a manual
+   re-run. Afterwards, change the README and `docs/getting-started.md` install lines back to
+   plain `pipx install "blink-checkout[capture,server]"`.
 
-### 2. A live `blink explain` check (Phase 20)
+## Optional follow-ups (not required)
+
+### A live `blink explain` check (Phase 20)
 
 `blink explain` is tested against a fake client. The one test that calls the real Anthropic
 API (`tests/test_explain.py::test_live_explain`) is skipped because it needs a key and makes a
@@ -81,27 +100,16 @@ ANTHROPIC_API_KEY=... BLINK_LIVE_AI=1 pytest -q tests/test_explain.py::test_live
 
 Don't add the key to CI unless you want every run billed.
 
-### 3. Move the floating `v2` tag (GitHub Action users)
-
-`uses: danielguillaumont/blink@v2` still resolves to v2.0.0, because moving a published tag
-needs a force-push, which was left to you:
-
-```bash
-git fetch --tags
-git tag -f -a v2 v2.6.0^{} -m "Blink v2 (GitHub Action major version)"
-git push -f origin v2
-```
-
-### 4. Phase 8: Microsoft Sentinel (needs Azure)
+### Phase 8: Microsoft Sentinel (needs Azure)
 
 This is not started, as instructed: it needs a paid Azure subscription with a Log Analytics
 workspace, a data collection endpoint and rule, and an app registration (or managed identity)
 holding the *Monitoring Metrics Publisher* role. The `[sentinel]` extra
 (`azure-identity`, `azure-monitor-ingestion`) is reserved in `pyproject.toml`. Until then, the
 Phase 20 `otlp` and `elastic` sinks, or syslog/CEF, can feed Sentinel through an Azure
-Monitor agent or an OpenTelemetry Collector.
+Monitor agent or an OpenTelemetry Collector. When you want it, provide a subscription and say so.
 
-### 5. Review the 2.6.0 behaviour changes (Phase 23)
+### The 2.6.0 behaviour changes (Phase 23), for existing users
 
 These came out of the review. They are deliberate, but they can change what an existing setup
 does:
@@ -268,7 +276,7 @@ does:
     HAR.
 - **Skipped:**
   - "The TestPyPI install works in a clean CI venv" needs the TestPyPI pending publisher (see
-    ACTION NEEDED §1). The job exists and is skipped until `TESTPYPI_PUBLISH` is set. The same
+    ACTION NEEDED §3). The job exists and is skipped until `TESTPYPI_PUBLISH` is set. The same
     install is proven from the built wheel in the CI `package` job.
 - **Known gaps:**
   - `blink doctor` checks the key mode on POSIX only.
@@ -576,7 +584,7 @@ does:
     an MCP protocol smoke test through the SDK's in-process client (`importorskip`), and the
     explain redactor and request tests (`tests/test_explain.py`, including a Hypothesis test
     that no canary value survives redaction).
-- **Skipped:** the live Anthropic call (`test_live_explain`) needs a key; see ACTION NEEDED.
+- **Skipped:** the live Anthropic call (`test_live_explain`) needs a key; see *Optional follow-ups*.
 - **Known gaps:**
   - The MCP server is stdio only, with no HTTP transport and no auth.
   - Evidence custody is recorded at export only.
@@ -714,3 +722,28 @@ does:
   - a distributed flood can still use up a target's collector budget (it is now reported);
   - canaries may appear in the stored DOM;
   - the CVC and expiry of old runs can't be redacted from `explain` payloads.
+
+## Presentation polish (no phase, no version tag)
+
+- **Date:** 2026-11-29
+- **Branch:** `polish-readme`
+- **Delivered:**
+  - GitHub settings: new description, homepage (the docs site) and 20 topics; the floating
+    `v2` tag moved to v2.6.0.
+  - README restructured to 174 lines: *At a glance*, the canary GIF near the top, a tech-stack
+    line, *Project highlights* (architecture, measured tests and coverage, CI/CD, ADRs, threat
+    model, review) and a shorter honest-limitations section. The real-world line now quotes the
+    measured median scan time (18–20 s) instead of "about 12–25 s".
+  - Reference material moved into the docs: `architecture.md` (mermaid diagram and module map),
+    `comparison.md`, `visual-compare.md`, the requirement-mapped detector table in
+    `detectors.md`, and more commands, the container image, the Action and exit codes in
+    `getting-started.md`. `docs/index.md` mirrors the new README top.
+  - `assets/social-preview.png` (1280×640) and `scripts/make_social_preview.py`.
+  - Every relative link and anchor in `README.md` and `docs/` checked, and every external URL
+    returned 200. `mkdocs build --strict` passes.
+  - A Windows-only flake in `test_shared_budget_stops_the_search_and_says_so` fixed (a zero
+    budget plus a 10 ms sleep could land within one monotonic-clock tick).
+- **Measured:** 1,031 tests, 94% statement and branch coverage (local run, Windows 11,
+  Python 3.12).
+- **Known gaps:** uploading the social preview and pinning the repository need the browser
+  (ACTION NEEDED §1–2).
