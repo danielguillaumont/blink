@@ -6,6 +6,7 @@ from __future__ import annotations
 import asyncio
 import json
 import sys
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 
@@ -150,7 +151,9 @@ def test_mcp_protocol_smoke(project):
             status = await client.call_tool("ledger_status", {})
             return listed.tools, {"search": result, "ledger": status}, client.server_info
 
-    tools, results, info = asyncio.run(session())
+    # A worker thread: Playwright's sync API may already run an event loop in this one.
+    with ThreadPoolExecutor(1) as pool:
+        tools, results, info = pool.submit(asyncio.run, session()).result(timeout=60)
     assert sorted(t.name for t in tools) == sorted(TOOL_NAMES)
     assert all(t.annotations and t.annotations.read_only_hint for t in tools)
     assert all(t.annotations.destructive_hint is False for t in tools)
