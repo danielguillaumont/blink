@@ -558,3 +558,45 @@ Monitor agent or an OpenTelemetry Collector.
   - The MCP server is stdio only, with no HTTP transport and no auth.
   - Evidence custody is recorded at export only.
   - `explain` sends one finding at a time.
+
+## Phase 21: Evaluation harness and portfolio polish (release v2.5.0)
+
+- **Date:** 2026-11-29
+- **PR:** #22
+- **Delivered:**
+  - **`eval/blink_eval.py`:** runs every lab scenario N times in three configurations:
+    - *tuned:* the hand-tuned lab target, with data-flow tracing;
+    - *learned:* a bare target with `--learn 3`;
+    - *bare:* a bare target with a plain baseline, benign scenarios only.
+
+    It reports detection rate, alert rate at `high`, false-positive rate, time to detect and
+    scan duration. Each scan gets a fresh canary, handed to the lab the way the tests do.
+    `--write` regenerates `docs/benchmarks.md` and the README table, `--check` fails on any
+    miss or false positive, and `--json` / `--from-json` save and re-render results.
+  - **CI:** a new `eval` job runs the harness with `--n 1 --check` on every PR and uploads the
+    raw results.
+  - **README:**
+    - a "What it catches" section built around the canary story, with a GIF recorded from a
+      real lab run (`scripts/make_demo_gif.py`, loopback only);
+    - the generated benchmarks table;
+    - the detector table updated for data flow, cloaking, threat intel and RUM;
+    - a comparison with Merry Maker and the commercial approaches (crawler, JS agent,
+      CSP-based) that says where Blink is weaker.
+  - **`docs/case-study.md`** (problem, design, trade-offs, numbers) and the generated
+    **`docs/benchmarks.md`**.
+- **Acceptance:**
+  - The harness reports all four metrics for every scenario and profile: `tests/test_eval.py`
+    covers the metrics, rendering, check and JSON round-trip, plus an end-to-end run against
+    the lab.
+  - CI runs reduced N (the `eval` job, `--n 1 --check`).
+  - `docs/benchmarks.md` and the README table are generated (`--n 5 --write`). Results:
+    85/85 attacks detected and 0/10 false positives with both the tuned and the learned
+    baseline, against 10/10 low-severity false positives with a plain baseline on the bare
+    page. Median time to detect is 5.3 s.
+  - The README demo, GIF and comparison table, and `docs/case-study.md`, are present.
+- **Known gaps:**
+  - The scenarios are Blink's own test set, so the numbers measure regressions, not
+    real-world recall.
+  - The GIF shows the canary run from the script, not the Docker demo. The Docker daemon has
+    no harness to hand the lab its per-run canary, so `canary_beacon_base64` there produces
+    the script and destination findings but not `dataflow.exfiltration`.

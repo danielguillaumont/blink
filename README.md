@@ -45,6 +45,13 @@ The GIF is recorded from a real run against the bundled lab, on loopback only. R
 with `python scripts/make_demo_gif.py`.
 
 <!-- benchmarks:start -->
+Measured by the [evaluation harness](docs/benchmarks.md) on every lab scenario × 2 profiles, 5 runs each (2026-11-29):
+
+| Configuration | Detection | Alerted at `high` | False positives | Time to detect (median / p95) | Scan, 2 profiles (median) |
+|---|---|---|---|---|---|
+| Hand-tuned target | 100.0% (85/85) | 100.0% | 0.0% (0/10) | 5.3 s / 5.5 s | 5.3 s |
+| Bare target + `--learn 3` | 100.0% (85/85) | 100.0% | 0.0% (0/10) | 5.2 s / 5.4 s | 5.2 s |
+| Bare target, plain baseline | not measured | n/a | 100.0% (10/10) | n/a | 5.2 s |
 <!-- benchmarks:end -->
 
 ## 60-second demo
