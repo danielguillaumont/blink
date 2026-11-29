@@ -297,7 +297,63 @@ class JsonlSink(_SinkBase):
     """Relative paths resolve against the project directory."""
 
 
-SinkConfig = Annotated[WebhookSink | SmtpSink | SyslogSink | JsonlSink, Field(discriminator="type")]
+class _HttpSinkBase(_SinkBase):
+    url: str
+    """Base URL of the service, e.g. ``https://splunk.example:8088``."""
+    ca_file: str | None = None
+    """A CA bundle for a private PKI (TLS is always verified)."""
+    timeout_s: float = Field(default=10, gt=0, le=120)
+
+    @field_validator("url")
+    @classmethod
+    def _base_url(cls, value: str) -> str:
+        return validate_url(value).rstrip("/")
+
+
+class SplunkHecSink(_HttpSinkBase):
+    """Splunk HTTP Event Collector (``/services/collector/event``)."""
+
+    type: Literal["splunk_hec"]
+    token_env: str
+    """Environment variable holding the HEC token (sent as ``Authorization: Splunk <token>``)."""
+    index: str | None = None
+    source: str = "blink"
+    sourcetype: str = "blink:alert"
+
+
+class ElasticSink(_HttpSinkBase):
+    """Elasticsearch bulk API with ECS-formatted documents."""
+
+    type: Literal["elastic"]
+    index: str = "logs-blink.alerts-default"
+    """An index or data stream; documents are sent with the ``create`` op type."""
+    api_key_env: str | None = None
+    """Environment variable holding an API key (``Authorization: ApiKey <key>``)."""
+    username_env: str | None = None
+    password_env: str | None = None
+
+    @model_validator(mode="after")
+    def _auth(self) -> ElasticSink:
+        if (self.username_env is None) != (self.password_env is None):
+            raise ValueError("set both username_env and password_env, or neither")
+        if self.api_key_env and self.username_env:
+            raise ValueError("use api_key_env or username_env/password_env, not both")
+        return self
+
+
+class OtlpSink(_HttpSinkBase):
+    """OpenTelemetry logs over OTLP/HTTP (JSON), e.g. ``http://127.0.0.1:4318``."""
+
+    type: Literal["otlp"]
+    headers_env: dict[str, str] = Field(default_factory=dict, max_length=20)
+    """Header name -> environment variable holding its value (e.g. an auth token)."""
+    service_name: str = "blink"
+
+
+SinkConfig = Annotated[
+    WebhookSink | SmtpSink | SyslogSink | JsonlSink | SplunkHecSink | ElasticSink | OtlpSink,
+    Field(discriminator="type"),
+]
 
 
 class AlertsConfig(_Model):
