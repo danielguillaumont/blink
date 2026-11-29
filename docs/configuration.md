@@ -31,6 +31,14 @@ collect:                        # blink collect, real-user CSP reports (see real
   max_unique_per_target: 5000   # storage quota (reports roll up per unique tuple)
   window_days: 7                # how far back scans and the report look
 
+intel:                          # threat intel cache, filled by `blink intel update` (see threat-intel.md)
+  enabled: true                 # scans read the cache only, never the network
+  libraries: [...]              # npm libraries to fingerprint: {name, versions: 40}
+  new_domain_days: 30           # intel.new_domain below this registration age
+  refresh_days: 7               # re-check OSV and RDAP after this many days
+  rdap_url: null                # one RDAP server instead of the IANA bootstrap
+  host_aliases: {}              # "host[:port]" -> domain, for IP or internal hosts
+
 yara:                           # YARA matching of every script (see obfuscation-and-cloaking.md)
   enabled: true
   bundled: true                 # Blink's generic rules

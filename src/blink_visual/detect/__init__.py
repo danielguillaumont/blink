@@ -8,6 +8,7 @@ from .dataflow import DataflowDetector
 from .dom import DomDetector
 from .forms import FormsDetector
 from .headers import HeadersDetector
+from .intel import IntelDetector
 from .inventory import InventoryDetector
 from .network import NetworkDetector
 from .scripts import ScriptsDetector
@@ -26,6 +27,7 @@ DETECTORS: tuple[Detector, ...] = (
     TlsDetector(),
     InventoryDetector(),
     DataflowDetector(),
+    IntelDetector(),
 )
 
 

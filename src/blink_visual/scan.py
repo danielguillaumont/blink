@@ -224,21 +224,25 @@ def compare_snapshots(
     inventory: Inventory | None = None,
     now: datetime | None = None,
 ) -> list[Finding]:
+    from .detect.intel import enrich
+    from .intel.context import intel_context
     from .learn import canonical_snapshot
 
     learned = project.learned.get(target.name)
-    ctx = DetectionContext(
-        baseline=canonical_snapshot(baseline, learned, store),
-        current=canonical_snapshot(current, learned, store),
-        target=target,
-        store=store,
-        now=now or datetime.now(UTC),
-        inventory=inventory,
-        learned=learned,
-        yara=yara_rules(project),
-    )
     engine = engine or rule_engine(project)
-    graded = engine.grade_all(run_detectors(ctx))
+    with intel_context(project) as intel:
+        ctx = DetectionContext(
+            baseline=canonical_snapshot(baseline, learned, store),
+            current=canonical_snapshot(current, learned, store),
+            target=target,
+            store=store,
+            now=now or datetime.now(UTC),
+            inventory=inventory,
+            learned=learned,
+            yara=yara_rules(project),
+            intel=intel,
+        )
+        graded = engine.grade_all(enrich(run_detectors(ctx), ctx))
     return sorted(graded, key=lambda f: (-f.severity, f.detector, f.change_type, f.subject))
 
 

@@ -54,6 +54,8 @@ EXPECTED: dict[str, list[tuple[str, str, Severity]]] = {
     # Phase 17. The cloaked script reaches only the mobile profile (see BY_PROFILE).
     "cloaked_by_user_agent": [],
     "obfuscated_inert_script": [("scripts", "added", H), ("scripts", "sri_missing", M)],
+    # Phase 19. Without an intel cache only the content change shows (see test_intel_e2e).
+    "cdn_domain_changed_owner": [("scripts", "sri_mismatch", C)],
 }
 BY_PROFILE: dict[str, dict[str, list[tuple[str, str, Severity]]]] = {
     "cloaked_by_user_agent": {

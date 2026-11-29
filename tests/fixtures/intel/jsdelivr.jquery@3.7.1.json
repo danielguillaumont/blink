@@ -1,0 +1,32 @@
+{
+  "type": "npm",
+  "name": "jquery",
+  "version": "3.7.1",
+  "default": "/dist/jquery.min.js",
+  "files": [
+    {
+      "name": "/dist/jquery.js",
+      "hash": "eKhayi8LEQwp4NKxN+CfCh+3qOVUtJn3QNZ0TciWLP4=",
+      "size": 285314
+    },
+    {
+      "name": "/dist/jquery.min.js",
+      "hash": "/JqT3SQfawRcv/BIHPThkBvs0OEvtFFmqPF/lYI/Cxo=",
+      "size": 87533
+    },
+    {
+      "name": "/dist/jquery.slim.js",
+      "hash": "UgvvN8vBkgO0luPSUl2s8TIlOSYRoGFAX4jlCIm9Adc=",
+      "size": 232015
+    },
+    {
+      "name": "/dist/jquery.slim.min.js",
+      "hash": "kmHvs0B+OpCW5GVHUNjv9rOmY0IvSIRcf7zGUDTDQM8=",
+      "size": 70264
+    }
+  ],
+  "links": {
+    "stats": "https://data.jsdelivr.com/v1/stats/packages/npm/jquery@3.7.1",
+    "entrypoints": "https://data.jsdelivr.com/v1/packages/npm/jquery@3.7.1/entrypoints"
+  }
+}

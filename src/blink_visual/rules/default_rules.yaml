@@ -129,6 +129,15 @@ rules:
     why: A script that was in the baseline is no longer present.
 
   # --- network --------------------------------------------------------------------
+  - id: network.new-destination.new-domain
+    detector: network
+    change_type: new_destination
+    when: {domain_age_days: {lt: 30}}
+    severity: critical
+    why: >-
+      The page contacted an origin never seen in the baseline, on a domain registered less than
+      30 days ago (RDAP, from `blink intel update`). Skimming gangs register fresh look-alike
+      domains to receive stolen card data.
   - id: network.new-destination.websocket
     detector: network
     change_type: new_destination
@@ -157,6 +166,69 @@ rules:
     change_type: destination_removed
     severity: info
     why: An origin contacted in the baseline was not contacted in this scan.
+
+  # --- intel (blink intel update; the cache is only read during scans) -------------
+  - id: intel.ioc-match
+    detector: intel
+    change_type: ioc_match
+    severity: critical
+    why: >-
+      A script, script hash or destination on the page is on an imported indicator-of-compromise
+      list. Treat the page as compromised until proven otherwise.
+  - id: intel.provenance-mismatch
+    detector: intel
+    change_type: provenance_mismatch
+    severity: high
+    why: >-
+      The script's URL names a library version, but its content matches no file published for
+      that version. Attackers append skimmer code to well-known libraries so the file looks
+      legitimate; diff it against the published release.
+  - id: intel.domain-changed.script
+    detector: intel
+    change_type: domain_changed
+    when: {role: script}
+    severity: critical
+    why: >-
+      The registrar or nameservers of a domain serving a script to the payment page changed
+      since the baseline. That is the polyfill.io pattern: the domain was sold and its new
+      owner served malicious code to 100,000+ sites. Confirm the change with the vendor.
+  - id: intel.domain-changed
+    detector: intel
+    change_type: domain_changed
+    severity: high
+    why: >-
+      The registrar or nameservers of a third-party domain the page uses changed since the
+      baseline. A change of owner is a supply-chain risk for every page that depends on it.
+  - id: intel.new-domain
+    detector: intel
+    change_type: new_domain
+    severity: high
+    why: >-
+      The page uses a domain registered recently. Skimmer infrastructure is usually registered
+      days before an attack; legitimate vendors rarely serve payment pages from brand-new
+      domains.
+  - id: intel.vulnerable-library.critical
+    detector: intel
+    change_type: vulnerable_library
+    when: {vuln_severity: critical}
+    severity: high
+    why: >-
+      The page runs a library version with a critical published vulnerability (OSV.dev).
+      Upgrade to a fixed version (see the evidence).
+  - id: intel.vulnerable-library.low
+    detector: intel
+    change_type: vulnerable_library
+    when: {vuln_severity: {in: [low, unknown]}}
+    severity: low
+    why: The page runs a library version with low-severity published vulnerabilities (OSV.dev).
+  - id: intel.vulnerable-library
+    detector: intel
+    change_type: vulnerable_library
+    severity: medium
+    why: >-
+      The page runs a library version with published vulnerabilities (OSV.dev). Vulnerable
+      client-side libraries (for example jQuery before 3.5.0 and its XSS issues) give injected
+      code an easier way in; upgrade to a fixed version (see the evidence).
 
   # --- headers --------------------------------------------------------------------
   - id: headers.csp-removed

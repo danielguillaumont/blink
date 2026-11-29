@@ -394,6 +394,75 @@ class CollectConfig(_Model):
         return out
 
 
+DEFAULT_LIBRARIES = (
+    "jquery",
+    "jquery-migrate",
+    "jquery-ui",
+    "bootstrap",
+    "lodash",
+    "underscore",
+    "react",
+    "react-dom",
+    "vue",
+    "angular",
+    "moment",
+    "axios",
+    "core-js",
+    "swiper",
+    "slick-carousel",
+)
+
+
+class IntelLibrary(_Model):
+    """A library whose published files ``blink intel update`` fingerprints (from jsDelivr)."""
+
+    name: str = Field(pattern=r"^(@[a-z0-9][\w.-]*/)?[a-z0-9][\w.-]*$", max_length=214)
+    """The npm package name."""
+    versions: int = Field(default=40, ge=1, le=500)
+    """How many of the most recent versions to fingerprint."""
+
+
+class IntelConfig(_Model):
+    """Threat intel and provenance (Phase 19): a local, offline-capable cache."""
+
+    enabled: bool = True
+    """Use the intel cache during ``blink scan`` (it is only ever filled by ``blink intel``)."""
+    db: str = "intel.db"
+    """The cache file, relative to the store directory."""
+    libraries: list[IntelLibrary] = Field(
+        default_factory=lambda: [IntelLibrary(name=n) for n in DEFAULT_LIBRARIES],
+        max_length=500,
+    )
+    new_domain_days: int = Field(default=30, ge=1, le=3650)
+    """Domains registered fewer than this many days ago give ``intel.new_domain``."""
+    refresh_days: int = Field(default=7, ge=0, le=365)
+    """Re-check a domain's registration (RDAP) when the cached record is older than this."""
+    jsdelivr_url: str = "https://data.jsdelivr.com/v1"
+    osv_url: str = "https://api.osv.dev/v1"
+    rdap_bootstrap_url: str = "https://data.iana.org/rdap/dns.json"
+    rdap_url: str | None = None
+    """One RDAP server for every domain instead of the IANA bootstrap (a private RDAP mirror)."""
+    host_aliases: dict[str, str] = Field(default_factory=dict, max_length=200)
+    """``host`` or ``host:port`` -> the domain whose registration to check, for hosts reached
+    through an IP address or an internal name (the lab uses this)."""
+    timeout_seconds: float = Field(default=15, gt=0, le=120)
+
+    @field_validator("jsdelivr_url", "osv_url", "rdap_bootstrap_url", "rdap_url")
+    @classmethod
+    def _urls(cls, value: str | None) -> str | None:
+        return None if value is None else validate_url(value).rstrip("/")
+
+    @field_validator("host_aliases")
+    @classmethod
+    def _aliases(cls, value: dict[str, str]) -> dict[str, str]:
+        out = {}
+        for host, domain in value.items():
+            if not re.fullmatch(r"[a-z0-9.-]+\.[a-z][a-z0-9-]*", domain.lower()):
+                raise ValueError(f"host_aliases: '{domain}' is not a domain name")
+            out[host.lower()] = domain.lower()
+        return out
+
+
 class YaraConfig(_Model):
     enabled: bool = True
     bundled: bool = True
@@ -478,6 +547,7 @@ class BlinkConfig(_Model):
     profiles: dict[Name, ProfileConfig] = Field(default_factory=dict)
     yara: YaraConfig = Field(default_factory=YaraConfig)
     collect: CollectConfig = Field(default_factory=CollectConfig)
+    intel: IntelConfig = Field(default_factory=IntelConfig)
     schedule: ScheduleConfig = Field(default_factory=ScheduleConfig)
     alerts: AlertsConfig = Field(default_factory=AlertsConfig)
     targets: list[TargetConfig] = Field(default_factory=list)

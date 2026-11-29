@@ -141,7 +141,15 @@ FORBIDDEN_JS = [
 ]
 
 
-INERT = ["app.js", "app_modified.js", "widget.js", "analytics.js", "cloaked.js", "obfuscated.js"]
+INERT = [
+    "app.js",
+    "app_modified.js",
+    "widget.js",
+    "widget_new_owner.js",
+    "analytics.js",
+    "cloaked.js",
+    "obfuscated.js",
+]
 
 
 @pytest.mark.parametrize("name", INERT)
