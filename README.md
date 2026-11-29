@@ -131,8 +131,8 @@ strict CSP as the preventive control.
 flowchart LR
     subgraph Host["Your infrastructure (loopback by default)"]
         D["blink daemon<br/>APScheduler: interval/cron,<br/>retries, missed-run checks"]
-        C["Capture engine<br/>headless Chromium (Playwright)<br/>scripts, headers, DOM, HAR, screenshot"]
-        DET["Detectors + rule engine<br/>scripts · inventory · headers/CSP<br/>network · forms · visual · schedule"]
+        C["Capture engine<br/>headless Chromium (Playwright)<br/>journeys, canaries, scripts, headers,<br/>DOM, HAR, screenshot"]
+        DET["Detectors + rule engine<br/>scripts · inventory · headers/CSP · network<br/>forms · visual · data flow · cloaking · intel"]
         S[("Evidence store<br/>SQLite + content-addressed blobs")]
         L[("Ledger<br/>hash chain + ed25519 head")]
         A["Alert manager<br/>dedupe · state machine"]
@@ -140,7 +140,7 @@ flowchart LR
         R["blink report<br/>HTML · PDF · signed JSON"]
     end
     P["Payment page<br/>(production or staging)"]
-    SINKS["Slack · Teams · webhook<br/>e-mail · syslog/CEF · JSONL"]
+    SINKS["Slack · Teams · webhook · e-mail<br/>syslog/CEF · Splunk · Elastic · OTLP"]
     INV["blink.inventory.yaml<br/>(in git)"]
     CI["GitHub Action<br/>blink scan --fail-on high"]
 
