@@ -1,6 +1,6 @@
 # Detectors, findings and rules
 
-`blink scan` captures each target/profile, loads its baseline snapshot and runs eight
+`blink scan` captures each target/profile, loads its baseline snapshot and runs nine
 detectors. Each detector reports *findings* (what changed, with evidence); the rule engine
 then assigns a severity (`info < low < medium < high < critical`) and a "why it matters"
 explanation. `--fail-on SEVERITY` (default `high`) sets the exit-code gate.
@@ -25,6 +25,7 @@ explanation. `--fail-on SEVERITY` (default `high`) sets the exit-code gate.
 | `tls` | `issuer_changed`, `certificate_changed`, `untrusted`, `expiring`, `tls_error` | HTTPS targets only. Expiry warns under 14 days. |
 
 | `journey` | `step_failed` | A [journey](journeys.md) step failed, so the payment page wasn't reached or evaluated (high). The evidence names the step and URL and includes a screenshot of where it broke. The run exits 3, like any failed capture. |
+| `dataflow` | `exfiltration`, `field_read`, `correlated` | With `dataflow: {enabled: true}`, Blink types a per-run canary into the payment form, hooks field reads and outgoing APIs, and searches every request and WebSocket frame for the canary through common encodings. A canary reaching an unapproved destination is critical; an unauthorized payment-field read is high. See [data-flow tracing](dataflow.md). |
 | `inventory` | `unapproved`, `hash_mismatch` | Policy check against `blink.inventory.yaml` on every scan (see [inventory.md](inventory.md)). New, added and changed scripts also get a static `risk_score` (0–100). |
 
 A detector that crashes produces a `blink.detector_failed` finding instead of hiding changes.

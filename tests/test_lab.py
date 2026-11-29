@@ -148,6 +148,66 @@ def test_lab_scripts_are_not_skimmers(name):
         assert beacon.endswith("'{\"ping\":1}'"), "beacons must send only the constant payload"
 
 
+# BUILD_PLAN_2X.md section 4: the dataflow fixtures, under the narrower amended rules.
+READ_AND_DISCARD = {"reader.js"}
+CONSTANT_SENDERS = {"ping.js", "beacon.js", "socket.js"}
+TRANSMIT_JS = [
+    r"fetch\(",
+    r"XMLHttpRequest",
+    r"sendBeacon",
+    r"WebSocket",
+    r"new\s+Image",
+    r"\.src\s*=",
+    r"\.submit\(",
+    r"postMessage",
+    r"\beval\b",
+    r"document\.cookie",
+    r"localStorage",
+    r"sessionStorage",
+]
+FIELD_ACCESS_JS = [
+    r"\.value\b",
+    r"FormData",
+    r"querySelector",
+    r"getElementById",
+    r"\.elements\b",
+    r"addEventListener",
+]
+
+
+def _code(name: str) -> str:
+    source = ASSETS.joinpath(name).read_text("utf-8")
+    return "\n".join(line for line in source.splitlines() if not line.lstrip().startswith("//"))
+
+
+def test_every_lab_script_has_a_safety_policy():
+    names = {p.name for p in ASSETS.iterdir() if p.name.endswith(".js")}
+    v2 = {"app.js", "app_modified.js", "widget.js", "analytics.js"}
+    assert names == v2 | READ_AND_DISCARD | CONSTANT_SENDERS
+
+
+@pytest.mark.parametrize("name", sorted(READ_AND_DISCARD))
+def test_field_reading_fixture_never_transmits_or_keeps_the_value(name):
+    code = _code(name)
+    for pattern in TRANSMIT_JS:
+        assert not re.search(pattern, code), f"{name} matches forbidden pattern {pattern}"
+    reads = re.findall(r"var (\w+) = \w+\.value;", code)
+    assert reads, "the fixture should read a field (that is what it tests)"
+    for variable in reads:
+        assert f"{variable} = null;" in code, "the value must be discarded at once"
+        assert len(re.findall(rf"\b{variable}\b", code)) == 2, "the value must not be used"
+
+
+@pytest.mark.parametrize("name", sorted(CONSTANT_SENDERS))
+def test_sending_fixtures_never_touch_form_fields(name):
+    code = _code(name)
+    for pattern in FIELD_ACCESS_JS:
+        assert not re.search(pattern, code), f"{name} matches forbidden pattern {pattern}"
+    # They send only constants or the harness-chosen test value, and only to the lab sink.
+    assert set(re.findall(r"\$\{(\w+)\}", code)) <= {"sink", "sink_ws", "constant"}
+    assert "http" not in code.replace("${sink}", "").replace("${sink_ws}", "")
+
+
 def test_lab_html_uses_only_published_test_card_numbers(shop, state):
     for name in SCENARIOS:
         html = checkout(shop, state, name).text

@@ -54,6 +54,7 @@ nav:
       - The lab: lab.md
   - Using Blink:
       - Detectors: detectors.md
+      - Data-flow tracing: dataflow.md
       - Inventory (6.4.3): inventory.md
       - Operations and scheduling: operations.md
       - Dashboard and API: dashboard.md
@@ -79,3 +80,4 @@ nav:
           - 0005 Distribution name blink-checkout: adr/0005-distribution-name-blink-checkout.md
           - 0006 Journeys and capture states: adr/0006-journeys-and-capture-states.md
           - 0007 Learned rules file: adr/0007-learned-rules-file.md
+          - 0008 Canary data-flow tracing: adr/0008-canary-dataflow-tracing.md

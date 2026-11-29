@@ -5,7 +5,6 @@ No browser here: snapshots carry synthetic ``DataflowRecord``s.
 
 from __future__ import annotations
 
-import re
 from dataclasses import replace
 
 import pytest
@@ -23,7 +22,6 @@ from blink_visual.config import TargetConfig
 from blink_visual.detect import run_detectors
 from blink_visual.detect.dataflow import DataflowDetector
 from blink_visual.inventory import Inventory, InventoryEntry, approve
-from blink_visual.lab.fixtures import asset
 from blink_visual.serde import from_dict, to_jsonable
 from blink_visual.server.views import flow_diagram
 from blink_visual.store import Store
@@ -317,23 +315,6 @@ def test_cli_approve_flags(tmp_path, monkeypatch, capsys):
 
 
 # --- lab safety (CLAUDE.md safety rules) ---------------------------------------------------------
-
-
-NETWORK_APIS = re.compile(r"fetch|XMLHttpRequest|sendBeacon|WebSocket|\.src\s*=|Image\(|submit")
-FIELD_ACCESS = re.compile(r"\.value|querySelector|getElementById|elements|FormData|input")
-
-
-def test_reader_fixture_reads_and_discards_only():
-    reader = asset("reader.js")
-    assert ".value" in reader
-    assert not NETWORK_APIS.search(reader)
-    assert "discarded = null" in reader
-
-
-@pytest.mark.parametrize("name", ["ping.js", "beacon.js", "socket.js"])
-def test_sending_fixtures_never_touch_form_fields(name):
-    body = "\n".join(line for line in asset(name).splitlines() if not line.startswith("//"))
-    assert not FIELD_ACCESS.search(body), name
 
 
 def test_lab_canary_must_be_a_canary_range_test_number():

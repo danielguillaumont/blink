@@ -46,6 +46,8 @@ detects. It covers two scopes: the **monitored payment page** (the merchant's ch
 | B3 | Abuse the dashboard to change state | Binds to 127.0.0.1 by default; bearer token for every non-GET endpoint; CSRF protection; strict CSP on Blink's own pages (Phase 5) |
 | B4 | Steal secrets from evidence | Cookie values, `Authorization` headers and other secrets are never stored in snapshots, logs or reports; HAR is scrubbed before storage |
 | B5 | Malicious page content attacks the scanner | Headless Chromium sandbox, fresh browser context per capture, no stored state, capture timeouts and size limits, decompression-bomb guards on images |
+| B7 | A page detects or tampers with Blink's data-flow hooks | Hooks keep native `toString`, and their log sits behind a random, non-enumerable property name per capture. The network layer, which a page can't see or change, is the ground truth for canary matches. A tampered log can only hide field-read attribution, not a canary leaving the browser |
+| B8 | Canary tracing leaks data | Canary values are synthetic (Luhn-valid in the `411111` test range, `.invalid` e-mail domain). Request bodies are held in memory during the capture only; snapshots keep match descriptions, never values or bodies |
 | B6 | Steal the ledger signing key | Key file written with 0600 permissions under `.blink/`, which is git-ignored; the public key is pinned outside the host (`blink verify-ledger --public-key`); Blink refuses to re-key a non-empty ledger silently. Key rotation is not yet automated (see `docs/progress.md`) |
 
 ## 5. What Blink covers and what it does not
@@ -74,7 +76,8 @@ detects. It covers two scopes: the **monitored payment page** (the merchant's ch
 
 ## 6. Safety of Blink's own test lab
 
-The lab triggers detection signals, not theft. Tamper fixtures never read form field values,
-never serialize payment inputs and never send user-entered data. They send only constant
-payloads (for example `{"ping":1}`) to localhost sinks, use only published test card numbers
-as static placeholder text and bind to 127.0.0.1. See `BUILD_PLAN.md` section 5.
+The lab triggers detection signals, not theft. Under the amended rules (`BUILD_PLAN_2X.md`
+section 4), one fixture may read the card field but discards the value at once; fixtures that
+send data send only constants, or the per-run test canary the harness passes in, and never a
+form value; no fixture both reads and sends. Payloads go only to localhost sinks, card numbers
+are published test numbers or `411111` canaries, and the lab binds to 127.0.0.1.

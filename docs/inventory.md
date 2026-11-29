@@ -41,6 +41,8 @@ scripts:
     approved_by: alice
     approved_at: '2026-11-27T12:00:00Z'
     notes: ''
+    reads_payment_fields: true          # may read card fields (dataflow.field_read)
+    data_destinations: []               # URL prefixes it may send card data to
 ```
 
 An entry is *approved* only when it has a justification, an owner, `approved_by` and
@@ -55,6 +57,10 @@ An entry is *approved* only when it has a justification, an owner, `approved_by`
 | `inventory.unapproved` | medium | A script that was already in the baseline is still not approved |
 | `scripts.hash_changed` | low | The content of a script approved as `dynamic` changed |
 | `scripts.added` / `inline_added` / `hash_changed` | critical | Static risk score ≥ 70 |
+
+With [data-flow tracing](dataflow.md) on, `reads_payment_fields` and `data_destinations` say
+which scripts are *allowed* to touch card data, and where it may go
+(`blink approve ID --reads-payment-fields --data-destination URL`).
 
 An unapproved script is a finding on **every** scan, not only when it is new. Without a
 `blink.inventory.yaml` file, no inventory findings are produced.

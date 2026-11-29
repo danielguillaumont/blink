@@ -13,6 +13,7 @@ step). The Blink 1.0 Streamlit compare workspace (`app.py`) is unchanged and sep
 |---|---|
 | **Targets** (`/`) | Each target and profile: baseline snapshot, last run, status, max severity, open alerts |
 | **Runs** (`/runs`, `/runs/{id}`) | The run timeline, and each run's per-target results and findings |
+| **Data flow** (`/runs/{id}/dataflow`) | Per target: a field → script → destination diagram with canary matches and their transform chains, plus field reads and outgoing calls ([data-flow tracing](dataflow.md)) |
 | **Finding** (`/findings/{run}/{id}`) | "Why it matters"; baseline vs current payment-region screenshots with the Blink overlay and heatmap; script or DOM diff; static-analysis factors; header diff; HAR excerpt (query strings removed); raw evidence |
 | **Inventory** (`/inventory`) | Every script with its approval state; approve and justify inline (writes `blink.inventory.yaml` and the ledger) |
 | **Alerts** (`/alerts`) | Acknowledge, resolve, accept a change (rebaselines; a note is required), reopen |
