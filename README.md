@@ -27,6 +27,26 @@ unauthorized changes to those scripts and to security-relevant headers at least 
 (11.6.1). Blink does both, on infrastructure you control, and keeps a tamper-evident record of
 having done so.
 
+## What it catches
+
+![Blink catching a script that sends a base64-encoded test card to a new destination](assets/canary-demo.gif)
+
+A CDN script on the checkout starts beaconing card data, base64-encoded, to an origin the page
+has never talked to. On the next scan, Blink types a **canary**, a per-run, Luhn-valid test
+card number from a reserved range, into the payment form. It then finds that number in an
+outgoing request, after decoding the base64. The result is a **critical**
+`dataflow.exfiltration` finding: *"Canary pan sent to https://… by https://…/lib/beacon.js
+(base64)"*. It sits alongside the new script, the new destination and the missing SRI. The
+data-flow view shows which script sent the card, to where, and how it was encoded. No real
+card data is involved at any point, and the lab's script sends only the test value the
+harness gives it.
+
+The GIF is recorded from a real run against the bundled lab, on loopback only. Reproduce it
+with `python scripts/make_demo_gif.py`.
+
+<!-- benchmarks:start -->
+<!-- benchmarks:end -->
+
 ## 60-second demo
 
 Requires Docker. Everything runs on `127.0.0.1`: a deliberately tamperable lab shop, the
@@ -63,13 +83,47 @@ docker compose exec serve cat /data/.blink/blink.token   # copy the dashboard to
 | Headers and CSP | Removed or weakened `Content-Security-Policy` (`unsafe-inline`, wildcards), missing HSTS, framing and other security headers | 11.6.1 |
 | Network | New destinations the page sends requests or beacons to | 11.6.1 |
 | Payment form | Changed form `action`, new fields, hidden iframes, overlays | 11.6.1 |
+| Data flow | A per-run test card typed into the form and found leaving the page (through base64, hex, URL-encoding, reversal); scripts reading payment fields; read-then-send correlation | 11.6.1 |
+| Cloaking | Scripts, destinations or forms that only some profiles (device, locale, region) receive | 11.6.1 |
+| Threat intel | Library files that don't match their published version, vulnerable libraries, newly registered or re-registered domains, IoC matches | 6.4.3, 11.6.1 |
+| Real-user telemetry | CSP violation reports from customers' browsers (`blink collect`) | 11.6.1 |
 | Visual | Pixel and structural changes in the payment region (the Blink 1.0 engine) | supporting |
 | Schedule | Missed weekly evaluations and repeated capture failures | 11.6.1 |
 
 Findings carry a severity and a "why it matters", are deduplicated into alerts (open →
 acknowledged → resolved or accepted change) and can be sent to Slack, Teams, webhooks,
-e-mail, syslog/CEF or JSONL. Every run, approval and decision is appended to a hash-chained,
-ed25519-signed ledger.
+e-mail, syslog/CEF, Splunk, Elastic, OpenTelemetry or JSONL. Every run, approval and decision
+is appended to a hash-chained, ed25519-signed ledger, and any run can be exported as a signed
+forensic bundle.
+
+## How it compares
+
+Blink is one design point among several, and none of them is complete on its own. The
+commercial products are grouped by approach, not named.
+
+| | Blink | Merry Maker (Target, open source) | Hosted crawler / synthetic scanners | In-page JavaScript agent | CSP-based platforms |
+|---|---|---|---|---|---|
+| Where it runs | Your host | Your host | Vendor cloud | Every customer's browser | Browser + vendor cloud |
+| Sees real customers' sessions | Partly (CSP reports) | No | No | **Yes** | **Yes** (reports) |
+| Blocks attacks | No (drafts and simulates CSP) | No | No | Some can | **Yes** (CSP enforcement) |
+| Code in your checkout | None (reports need only a CSP header) | None | None | A script on the payment page | A header, sometimes a script |
+| Traces card data leaving the page | **Yes** (canaries, decoded) | Known-bad destinations (IoC lists) | Varies | Some can | No |
+| Checkout journeys | Yes, never submits | Yes, acts as a guest shopper | Usually | n/a | n/a |
+| Script inventory + approvals (6.4.3) | Yes | No | Usually | Usually | Usually |
+| Signed audit evidence (6.4.3 / 11.6.1) | **Yes** (signed report, ledger, bundles) | No (detection only) | Usually a report | Usually a report | Usually a report |
+| YARA, IoCs, threat intel | Yes | Yes | Varies | Varies | Varies |
+| Cost | Free, MIT | Free | Subscription | Subscription | Subscription |
+
+Where Blink is weaker:
+
+- An in-page agent sees what *every* customer gets. Blink sees what its own browsers get, so
+  attacks that target a small share of real users can slip past.
+- CSP-based products **prevent** as well as detect.
+- Commercial products run fleets of vantage points and have threat-research teams behind
+  them. Blink is a single host plus your own rules.
+
+Choose Blink when you want self-hosted detection with evidence an assessor accepts, and add a
+strict CSP as the preventive control.
 
 ## Architecture
 
@@ -127,7 +181,7 @@ blink report                                           # signed audit evidence
 
 The PyPI distribution is `blink-checkout`; the command is `blink`. Until the first PyPI
 upload, install a release wheel instead:
-`pipx install "blink-checkout[capture,server] @ git+https://github.com/danielguillaumont/blink@v2.4.0"`.
+`pipx install "blink-checkout[capture,server] @ git+https://github.com/danielguillaumont/blink@v2.5.0"`.
 Full documentation: <https://danielguillaumont.github.io/blink/>.
 
 Or run the container image (`ghcr.io/danielguillaumont/blink:2`, non-root, read-only root
@@ -205,6 +259,8 @@ report generated from the lab on every build.
 | The lab and its tamper scenarios | [docs/lab.md](docs/lab.md) |
 | Threat model | [docs/threat-model.md](docs/threat-model.md) |
 | Runbooks: [an alert fired](docs/runbooks/alert-fired.md) · [rebaselining](docs/runbooks/rebaselining.md) · [capture failures](docs/runbooks/troubleshooting-capture.md) | docs/runbooks/ |
+| Benchmarks (generated by the evaluation harness) | [docs/benchmarks.md](docs/benchmarks.md) |
+| Case study: problem, design, trade-offs, numbers | [docs/case-study.md](docs/case-study.md) |
 | Design decisions | [docs/adr/](docs/adr/) |
 | Releasing, PyPI Trusted Publishing | [docs/releasing.md](docs/releasing.md) |
 
