@@ -110,6 +110,7 @@ def install_header(context: Any, access: Access) -> None:
 
     def handler(route: Any) -> None:
         headers = {**route.request.headers, name.lower(): value}
-        route.continue_(headers=headers)
+        # fallback, not continue_: later-registered handlers (none by default) still run.
+        route.fallback(headers=headers)
 
     context.route(access.same_origin(), handler)

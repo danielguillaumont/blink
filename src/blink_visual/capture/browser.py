@@ -297,6 +297,9 @@ class Capturer:
         self.headless = headless
         self.canary_factory: Callable[[], Canary] = Canary.generate
         """Makes each capture's canary values (tests replace it to know the canary)."""
+        self.context_hooks: list[Callable[[BrowserContext], None]] = []
+        """Called with each new browser context before anything else is installed (used by
+        ``blink csp simulate`` to inject a report-only policy)."""
         self._playwright: Playwright | None = None
         self._browser: Browser | None = None
         self._borrowed = False
@@ -389,6 +392,8 @@ class Capturer:
                 **access.context_options,
             )
             try:
+                for hook in self.context_hooks:
+                    hook(context)
                 install_header(context, access)
                 if target.journey and not target.test_mode:
                     context.add_init_script(SUBMIT_GUARD_JS)
