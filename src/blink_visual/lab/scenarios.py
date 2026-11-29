@@ -64,6 +64,10 @@ SCENARIOS: dict[str, Scenario] = {
             "obfuscated_inert_script",
             "An inert CDN script, string-array obfuscated (javascript-obfuscator).",
         ),
+        Scenario(
+            "cdn_domain_changed_owner",
+            "The CDN domain changes registrar and nameservers (lab RDAP) and widget.js changes.",
+        ),
     )
 }
 
@@ -89,6 +93,9 @@ DATAFLOW_SCENARIOS = (
     "correlated_read_and_beacon",
 )
 V2_2_SCENARIOS = ("cloaked_by_user_agent", "obfuscated_inert_script")
+V2_4_SCENARIOS = ("cdn_domain_changed_owner",)
+LAB_CDN_DOMAIN = "cdn.blink-lab.example"
+"""The name the lab CDN goes by in its RDAP fixture (map it with ``intel.host_aliases``)."""
 MOBILE_UA_MARKERS = ("iPhone", "Android", "Mobile")
 DEFAULT_LAB_CANARY = "4111111111111111"
 """The published Visa test card, sent when the harness passes no canary."""

@@ -7,7 +7,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
-from .db import IntelDB
+from .db import IntelDB, parse_time
 from .fetch import Fetcher, IntelFetchError
 
 
@@ -82,11 +82,11 @@ def update_domains(
 ) -> tuple[int, list[str]]:
     """Look up each domain not checked in ``refresh_days``. Returns (checked, changed domains)."""
     now = now or datetime.now(UTC)
-    cutoff = (now - timedelta(days=refresh_days)).isoformat(timespec="seconds")
+    cutoff = now - timedelta(days=refresh_days)
     due = []
     for domain in sorted(set(domains)):
         latest = intel.latest_domain(domain)
-        if latest is None or refresh_days == 0 or latest.last_seen < cutoff:
+        if latest is None or refresh_days == 0 or parse_time(latest.last_seen) < cutoff:
             due.append(domain)
     if not due:
         return 0, []
@@ -98,7 +98,7 @@ def update_domains(
             errors.append(f"rdap: bootstrap: {exc}")
             return 0, []
     checked, changed = 0, []
-    at = now.isoformat(timespec="seconds")
+    at = now.isoformat(timespec="microseconds")
     for domain in due:
         base = rdap_url or servers.get(domain.rsplit(".", 1)[-1])
         if base is None:

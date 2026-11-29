@@ -28,6 +28,7 @@ MISP_TYPES = {
     "url": "url",
     "uri": "url",
     "link": "url",
+    "ip": "ip",
     "ip-dst": "ip",
     "ip-src": "ip",
     "sha256": "sha256",

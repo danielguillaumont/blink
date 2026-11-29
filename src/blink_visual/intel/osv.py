@@ -5,7 +5,7 @@ from __future__ import annotations
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
-from .db import IntelDB, Vuln
+from .db import IntelDB, Vuln, parse_time
 from .fetch import Fetcher, IntelFetchError
 
 BATCH = 500
@@ -64,11 +64,11 @@ def update_vulns(
     Returns ``(versions checked, vulnerabilities fetched)``.
     """
     now = now or datetime.now(UTC)
-    cutoff = (now - timedelta(days=refresh_days)).isoformat(timespec="seconds")
+    cutoff = now - timedelta(days=refresh_days)
     due = []
     for library, version in intel.versions():
         checked = intel.vuln_checked_at(library, version)
-        if checked is None or checked < cutoff or refresh_days == 0:
+        if checked is None or parse_time(checked) < cutoff or refresh_days == 0:
             due.append((library, version))
     checked_count = fetched = 0
     for start in range(0, len(due), BATCH):

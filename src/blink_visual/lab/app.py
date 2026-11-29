@@ -402,6 +402,15 @@ def build_shop(state: LabState) -> FastAPI:
             raise HTTPException(400, str(exc)) from None
         return {"scenario": state.scenario, "scenarios": list(SCENARIOS)}
 
+    @app.get("/__admin/rdap/domain/{name}")
+    def rdap_domain(name: str) -> JSONResponse:
+        # A simulated registry (RDAP, RFC 9083) for `blink intel update` in the lab only.
+        return JSONResponse(
+            rdap_record(name.lower(), state.scenario),
+            media_type="application/rdap+json",
+            headers={"Cache-Control": "no-store"},
+        )
+
     @app.post("/__admin/reporting")
     def set_reporting(endpoint: str | None = None, mode: str = "uri") -> dict[str, object]:
         try:
@@ -413,12 +422,51 @@ def build_shop(state: LabState) -> FastAPI:
     return app
 
 
+LAB_REGISTRARS = {
+    "before": ("Lab Registrar One, Inc.", ("ns1.lab-dns.example", "ns2.lab-dns.example")),
+    "after": ("Lab Registrar Two Ltd.", ("ns1.new-owner.example", "ns2.new-owner.example")),
+}
+
+
+def rdap_record(domain: str, scenario: str) -> dict[str, Any]:
+    """An RDAP domain object. ``cdn_domain_changed_owner`` moves the domain to a new registrar
+    and nameservers, as when a CDN domain is sold (polyfill.io, 2024)."""
+    changed = scenario == "cdn_domain_changed_owner"
+    registrar, nameservers = LAB_REGISTRARS["after" if changed else "before"]
+    last_changed = (
+        datetime.now(UTC).isoformat(timespec="seconds") if changed else "2025-03-02T10:00:00+00:00"
+    )
+    return {
+        "objectClassName": "domain",
+        "ldhName": domain,
+        "rdapConformance": ["rdap_level_0"],
+        "status": ["client transfer prohibited"],
+        "events": [
+            {"eventAction": "registration", "eventDate": "2019-04-02T09:30:00Z"},
+            {"eventAction": "last changed", "eventDate": last_changed},
+        ],
+        "entities": [
+            {
+                "objectClassName": "entity",
+                "roles": ["registrar"],
+                "vcardArray": [
+                    "vcard",
+                    [["version", {}, "text", "4.0"], ["fn", {}, "text", registrar]],
+                ],
+            }
+        ],
+        "nameservers": [{"objectClassName": "nameserver", "ldhName": ns} for ns in nameservers],
+    }
+
+
 def build_cdn(state: LabState) -> FastAPI:
     app = _bare_app("Blink lab CDN")
     _watch_for_auth(app, state, state.cdn_origin)
 
     @app.get("/lib/widget.js")
     def widget() -> Response:
+        if state.scenario == "cdn_domain_changed_owner":
+            return _js(asset("widget_new_owner.js"), cors=True)
         return _js(asset("widget.js"), cors=True)
 
     @app.get("/lib/analytics.js")

@@ -74,8 +74,17 @@ INTEL_MIGRATIONS: list[str] = [
 SEVERITY_ORDER = {"unknown": 0, "low": 1, "medium": 2, "high": 3, "critical": 4}
 
 
+def parse_time(value: str) -> datetime:
+    """An ISO 8601 timestamp (``Z`` or an offset; naive means UTC) as an aware datetime."""
+    try:
+        moment = datetime.fromisoformat(value.strip().replace("Z", "+00:00"))
+    except ValueError:
+        return datetime.min.replace(tzinfo=UTC)
+    return moment if moment.tzinfo else moment.replace(tzinfo=UTC)
+
+
 def _now() -> str:
-    return datetime.now(UTC).isoformat(timespec="seconds")
+    return datetime.now(UTC).isoformat(timespec="microseconds")
 
 
 @dataclass(frozen=True)
@@ -98,12 +107,9 @@ class DomainRecord:
     def age_days(self, now: datetime) -> int | None:
         if not self.registered:
             return None
-        try:
-            registered = datetime.fromisoformat(self.registered.replace("Z", "+00:00"))
-        except ValueError:
+        registered = parse_time(self.registered)
+        if registered.year == 1:
             return None
-        if registered.tzinfo is None:
-            registered = registered.replace(tzinfo=UTC)
         return max(0, (now - registered).days)
 
     def to_dict(self) -> dict[str, Any]:
@@ -287,7 +293,8 @@ class IntelDB:
     def domain_at(self, domain: str, moment: str) -> DomainRecord | None:
         """The record that was current at ``moment``, else the oldest one."""
         history = self.domain_history(domain)
-        before = [r for r in history if r.first_seen <= moment]
+        at = parse_time(moment)
+        before = [r for r in history if parse_time(r.first_seen) <= at]
         return before[-1] if before else (history[0] if history else None)
 
     def record_domain(

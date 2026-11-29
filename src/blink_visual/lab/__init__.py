@@ -9,7 +9,14 @@ from typing import Any
 
 from .scenarios import DEFAULT_SCENARIO, SCENARIOS, Scenario, scenario_names
 
-__all__ = ["DEFAULT_SCENARIO", "SCENARIOS", "Scenario", "lab_target", "scenario_names"]
+__all__ = [
+    "DEFAULT_SCENARIO",
+    "SCENARIOS",
+    "Scenario",
+    "lab_intel",
+    "lab_target",
+    "scenario_names",
+]
 
 
 def lab_target(checkout_url: str, *, name: str = "lab-checkout") -> dict[str, Any]:
@@ -31,6 +38,21 @@ def lab_target(checkout_url: str, *, name: str = "lab-checkout") -> dict[str, An
             ],
             "volatile_text": [".timestamp", ".promo"],
         },
+    }
+
+
+def lab_intel(shop_origin: str, cdn_origin: str) -> dict[str, Any]:
+    """The ``intel:`` section that keeps ``blink intel update`` on the lab: its simulated RDAP
+    registry, the CDN under a name, and no library downloads."""
+    from urllib.parse import urlsplit
+
+    from .scenarios import LAB_CDN_DOMAIN
+
+    return {
+        "rdap_url": f"{shop_origin}/__admin/rdap",
+        "host_aliases": {urlsplit(cdn_origin).netloc: LAB_CDN_DOMAIN},
+        "libraries": [],
+        "refresh_days": 0,
     }
 
 
