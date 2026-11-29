@@ -113,7 +113,7 @@ blink doctor                                           # prints the exact fix fo
 #   e.g. ".../blink-checkout/bin/python" -m playwright install chromium
 
 blink init --url https://staging.example.com/checkout  # blink.yaml, ledger key, dashboard token
-blink baseline                                         # record the known-good page
+blink baseline --learn                                 # capture 3x, learn rotating values, record the baseline
 blink inventory --sync                                 # draft blink.inventory.yaml from what was seen
 blink approve SCRIPT_ID --justification "Checkout UI" --owner web-team
 blink scan --fail-on high                              # exit 1 on high or critical findings

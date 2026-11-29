@@ -400,3 +400,26 @@ def test_pdf_renders_and_is_not_empty(project, tmp_path, capturer, capsys):
     assert set(sidecar["artifacts"]) == {"report.html", "report.pdf"}
     capsys.readouterr()
     assert main(["verify-report", str(out)]) == 0
+
+
+def test_report_lists_learned_rules(project):
+    from blink_visual.learn import LearnedFile, LearnedTarget, QueryRule, save_learned
+
+    learned = LearnedTarget(
+        learned_at="2026-11-20T10:00:00Z",
+        captures=3,
+        profiles=["desktop-chrome"],
+        query_params=[QueryRule(url=f"{PAGE}/pixel.gif", params=["cb"])],
+        structural=["[desktop-chrome] URL https://x.example only seen in some captures"],
+    )
+    save_learned(project.learned_path, LearnedFile(targets={"checkout": learned}))
+    report = _report(Project.load(project.config_path))
+    assert report["scope"]["learned_file"] == "blink.learned.yaml"
+    (target,) = report["scope"]["targets"]
+    assert target["learned"]["rules"] == 1
+    assert target["learned"]["captures"] == 3
+    html = render_html(report)
+    assert "Learned volatility rules" in html
+    assert "1 volatile query parameter rule(s)" in html
+    assert "only seen in some captures" in html
+    assert "Learned volatility rules" not in render_html(_report(project))

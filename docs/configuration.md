@@ -9,6 +9,7 @@ version: 1                       # configuration schema version
 store: .blink                    # evidence store (git-ignored): blobs, SQLite index, keys
 inventory: blink.inventory.yaml  # approved script inventory (commit this file)
 rules: blink.rules.yaml          # optional severity rules, evaluated before the defaults
+learned: blink.learned.yaml      # rules from `blink baseline --learn` (commit this file)
 
 profiles:                        # optional custom browser profiles
   tablet:
@@ -35,6 +36,10 @@ targets:
         - selector: 'input[name="csrf_token"]'
           attributes: [value]
       volatile_text: [".timestamp", ".promo"]   # text replaced with "[volatile]"
+      volatile_query:            # only these query values of a URL attribute are masked
+        - selector: img.tracking-pixel
+          attribute: src
+          params: [cb]
       remove: ["#chat-widget"]   # elements removed entirely
       regexes:                   # applied last to the serialized DOM
         - pattern: 'build-[0-9a-f]{8}'
@@ -110,6 +115,9 @@ payment-region screenshots.
 
 Normalization keeps structure: a volatile attribute keeps its name and a volatile element keeps
 its children, so a structural change such as an added input still changes the DOM hash.
+
+You rarely need to write `normalize` rules by hand: `blink baseline --learn` captures the page
+several times and learns the values that rotate (see [learned baselines](learning.md)).
 
 ## What is captured
 

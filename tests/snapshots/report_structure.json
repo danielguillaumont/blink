@@ -166,6 +166,7 @@
     "schema": "str",
     "scope": {
       "config": "str",
+      "learned_file": "null",
       "targets": [
         {
           "baselines": [
@@ -176,6 +177,7 @@
               "snapshot_id": "str"
             }
           ],
+          "learned": "null",
           "max_gap_hours": "float",
           "name": "str",
           "profiles": [

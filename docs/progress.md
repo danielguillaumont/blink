@@ -223,3 +223,37 @@ uploaded. Full detail is in [releasing.md](releasing.md).
   - A journey's earlier capture states are recorded as evidence but not diffed on their own
     (ADR 0006).
   - The recipes are templates checked against the config schema, not against live stores.
+
+## Phase 15: Auto-learned baseline (v2.1.0)
+
+- **Date:** 2026-11-29
+- **PR:** #16
+- **Delivered:**
+  - **`blink baseline --learn [N]`** (default 3, 2–20) with `--learn-interval`: captures each
+    target/profile N times, learns what differs between captures and keeps the last capture as
+    the baseline. Each run is ledgered as `baseline.learned` with every snapshot id.
+  - **Learned rules** in `blink.learned.yaml` (reviewable, committable; `learned:` in
+    `blink.yaml`): volatile DOM attributes and text, `volatile_query` for cache-busters on URL
+    attributes (a new `normalize` option, also usable by hand), script and request query
+    parameters, rotating inline-script templates (nonces, build ids) and visual masks from
+    connected components of the pixel diff. ADR 0007.
+  - **Guardrail:** values only, never structure. Added or removed elements, scripts, form
+    fields, iframes and destinations, URL changes of scripts, frames and form actions, and
+    inline scripts that change beyond tokens are reported as `not learned (structure)` and stay
+    visible to every detector.
+  - **Report:** the audit report lists each target's learned rules and the structural
+    differences that were not learned.
+  - **Docs:** `docs/learning.md`; configuration reference and rebaselining runbook updated.
+- **Acceptance:**
+  - With a bare lab target (no masks, no normalize rules), `clean` and `noise_only` produce
+    zero findings after `--learn 3` on both profiles, while the same target without learning
+    is noisy (`tests/test_learn_e2e.py`).
+  - Every tamper scenario is still detected at its expected severity after learning.
+  - A script injected during learning is reported as structural, never learned, and still
+    raises `inventory.unapproved` on the next scan.
+- **Known gaps:**
+  - A change present in *every* learning capture becomes part of the baseline, as with any
+    baseline. The inventory is the control (it still flags the script as unapproved).
+  - Visual masks are skipped when the payment region changes size between captures.
+  - The floating `v2` tag (used by the GitHub Action) still points at v2.0.0. Moving it needs
+    a tag force-push, which was left to the maintainer.

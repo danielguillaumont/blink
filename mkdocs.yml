@@ -48,6 +48,7 @@ nav:
       - Install and first scan: getting-started.md
       - Configuration: configuration.md
       - Journeys (cart and checkout steps): journeys.md
+      - Learned baselines: learning.md
       - "Recipe: WooCommerce": recipes/woocommerce.md
       - "Recipe: Magento": recipes/magento.md
       - The lab: lab.md
@@ -77,3 +78,4 @@ nav:
           - 0004 Container topology: adr/0004-container-topology.md
           - 0005 Distribution name blink-checkout: adr/0005-distribution-name-blink-checkout.md
           - 0006 Journeys and capture states: adr/0006-journeys-and-capture-states.md
+          - 0007 Learned rules file: adr/0007-learned-rules-file.md
