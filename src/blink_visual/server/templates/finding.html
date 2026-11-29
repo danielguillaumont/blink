@@ -30,6 +30,25 @@
 </section>
 {% endif %}
 
+{% if deobfuscated %}
+<section class="card">
+  <h2>Deobfuscated source</h2>
+  <p class="muted">Rewritten statically by Blink ({{ deobfuscated.steps | join(", ") }};
+    {{ deobfuscated.strings_resolved }} string(s) resolved). Nothing was executed. The raw
+    source is the evidence; the deobfuscated text is a reading aid.</p>
+  {% if deobfuscated.diff %}
+  <h3>Diff of the deobfuscated sources</h3>
+  <pre class="diff">{% for line in deobfuscated.diff %}<span class="{{ line.kind }}">{{ line.text }}</span>
+{% endfor %}</pre>
+  {% endif %}
+  <div class="side-by-side">
+    <div><h3>Raw</h3><pre class="source">{{ deobfuscated.raw }}</pre></div>
+    <div><h3>Deobfuscated</h3><pre class="source">{{ deobfuscated.clean }}</pre></div>
+  </div>
+  {% if deobfuscated.truncated %}<p class="muted">Truncated for display.</p>{% endif %}
+</section>
+{% endif %}
+
 {% if static_analysis %}
 <section class="card">
   <h2>Static analysis: risk {{ static_analysis.score }}/100</h2>
