@@ -19,6 +19,7 @@ from ..inventory import (
     suggested_id,
     unique_scripts,
 )
+from ..learn import canonical_snapshot
 from ..project import Project
 from ..store import Store
 from .scan import _check_profiles, _targets_argument, select_targets
@@ -107,6 +108,7 @@ def collect_scripts(
             snap = reference_snapshot(store, target.name, profile)
             if snap is None:
                 continue
+            snap = canonical_snapshot(snap, project.learned.get(target.name), store)
             for script in snap.scripts:
                 pairs.append((script, snap.final_url or snap.url))
                 where.setdefault(script.key, f"{target.name} [{profile}]")

@@ -126,14 +126,39 @@ class RegexRule(_Model):
         return value
 
 
+class VolatileQuery(_Model):
+    """Query parameters of a URL attribute whose values change (cache-busters, request ids)."""
+
+    selector: Selector
+    attribute: str = Field(min_length=1, max_length=50)
+    params: list[str] = Field(min_length=1)
+
+
 class NormalizeConfig(_Model):
     """How to make the captured DOM deterministic before hashing."""
 
     strip_attributes: list[str] = Field(default_factory=lambda: ["nonce"])
     volatile_attributes: list[VolatileAttribute] = Field(default_factory=list)
     volatile_text: list[Selector] = Field(default_factory=list)
+    volatile_query: list[VolatileQuery] = Field(default_factory=list)
+    """Only the named query values are masked; the URL's origin and path still count."""
     remove: list[Selector] = Field(default_factory=list)
     regexes: list[RegexRule] = Field(default_factory=list)
+
+    def merged(self, other: NormalizeConfig) -> NormalizeConfig:
+        """These rules plus ``other``'s (used to apply learned rules), without duplicates."""
+
+        def union(a: list[Any], b: list[Any]) -> list[Any]:
+            return a + [item for item in b if item not in a]
+
+        return NormalizeConfig(
+            strip_attributes=union(self.strip_attributes, other.strip_attributes),
+            volatile_attributes=union(self.volatile_attributes, other.volatile_attributes),
+            volatile_text=union(self.volatile_text, other.volatile_text),
+            volatile_query=union(self.volatile_query, other.volatile_query),
+            remove=union(self.remove, other.remove),
+            regexes=union(self.regexes, other.regexes),
+        )
 
 
 class VisualConfig(_Model):
@@ -335,6 +360,8 @@ class BlinkConfig(_Model):
     inventory: str = "blink.inventory.yaml"
     rules: str | None = None
     """Optional project rules file, evaluated before the packaged default rules."""
+    learned: str = "blink.learned.yaml"
+    """Rules learned by ``blink baseline --learn`` (reviewable, committable)."""
     profiles: dict[Name, ProfileConfig] = Field(default_factory=dict)
     schedule: ScheduleConfig = Field(default_factory=ScheduleConfig)
     alerts: AlertsConfig = Field(default_factory=AlertsConfig)

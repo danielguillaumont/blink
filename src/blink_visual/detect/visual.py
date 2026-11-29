@@ -41,6 +41,10 @@ class VisualDetector:
             height = min(before.shape[0], after.shape[0])
             width = min(before.shape[1], after.shape[1])
             before, after = before[:height, :width].copy(), after[:height, :width].copy()
+        if ctx.learned is not None and not resized:
+            from ..learn import mask_images
+
+            mask_images(before, after, ctx.learned.visual_masks, ctx.current.profile)
         result = analyze_pixels(
             before,
             after,

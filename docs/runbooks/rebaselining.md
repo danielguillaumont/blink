@@ -56,6 +56,9 @@ ledgers `alert.accepted-change` and `baseline.set`.
 
 ## Avoiding rebaseline churn
 
+- Let Blink learn what rotates: `blink baseline checkout --learn` captures the page several
+  times and writes the volatile values to `blink.learned.yaml` (see
+  [learned baselines](../learning.md)). Structure is never learned.
 - Make noisy elements volatile instead of rebaselining every day. Add CSRF tokens,
   timestamps and A/B banners to `normalize` / `masks` in `blink.yaml` (see
   [configuration.md](../configuration.md)).

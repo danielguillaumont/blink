@@ -48,6 +48,24 @@ def add_parser(subparsers: Any, common: argparse.ArgumentParser) -> None:
         action="store_true",
         help="only record target/profiles that have no baseline yet (idempotent, for CI)",
     )
+    baseline.add_argument(
+        "--learn",
+        nargs="?",
+        type=_learn_count,
+        const=3,
+        default=None,
+        metavar="N",
+        help=(
+            "capture N times (default 3) and learn the values that differ between captures "
+            "into blink.learned.yaml; structure is never learned"
+        ),
+    )
+    baseline.add_argument(
+        "--learn-interval",
+        default="0s",
+        metavar="DURATION",
+        help="pause between learning captures, e.g. 30s or 5m (default 0s)",
+    )
     baseline.set_defaults(handler=run_baseline)
 
     scan = subparsers.add_parser(
@@ -89,9 +107,34 @@ def _check_profiles(project: Project, profiles: list[str] | None) -> None:
         project.config.profile(name)
 
 
+def _learn_count(value: str) -> int:
+    try:
+        number = int(value)
+    except ValueError:
+        raise argparse.ArgumentTypeError("expected a whole number of captures") from None
+    if not 2 <= number <= 20:
+        raise argparse.ArgumentTypeError("learning needs between 2 and 20 captures")
+    return number
+
+
+def _print_learned(project: Any, target: str, learned: Any) -> None:
+    from ..learn import describe
+
+    print(f"Learned from {learned.captures} captures of {target}: " + ", ".join(describe(learned)))
+    for line in learned.structural[:10]:
+        print(f"  not learned (structure): {line}")
+    if len(learned.structural) > 10:
+        print(f"  ... and {len(learned.structural) - 10} more structural difference(s)")
+    if learned.structural:
+        print("  Structural differences stay visible to every detector. Check them before")
+        print("  approving the inventory: one may be a change that happened while learning.")
+    print(f"  Rules written to {project.learned_path} (review and commit it)")
+
+
 def run_baseline(args: argparse.Namespace) -> int:
     from ..capture.browser import Capturer
-    from ..scan import establish_baseline, target_profiles
+    from ..config import parse_duration
+    from ..scan import establish_baseline, learn_baseline, target_profiles
 
     project = Project.load(args.config)
     targets = select_targets(project, args.targets)
@@ -109,11 +152,25 @@ def run_baseline(args: argparse.Namespace) -> int:
                 plan.append((target, profiles))
         if not plan:
             return 0
+        interval = parse_duration(args.learn_interval).total_seconds() if args.learn else 0
         with Capturer() as capturer:
             for target, profiles in plan:
-                for snap in establish_baseline(
-                    project, store, target, capturer, profiles=profiles, reason=args.reason
-                ):
+                if args.learn:
+                    snaps, learned = learn_baseline(
+                        project,
+                        store,
+                        target,
+                        capturer,
+                        captures=args.learn,
+                        interval_s=interval,
+                        profiles=profiles,
+                        reason=args.reason,
+                    )
+                else:
+                    snaps = establish_baseline(
+                        project, store, target, capturer, profiles=profiles, reason=args.reason
+                    )
+                for snap in snaps:
                     print(f"Baseline {snap.target} [{snap.profile}] = snapshot {snap.id}")
                     print(
                         f"  {len(snap.scripts)} scripts, {len(snap.forms)} forms, "
@@ -121,6 +178,8 @@ def run_baseline(args: argparse.Namespace) -> int:
                     )
                     for warning in snap.warnings:
                         print(f"  warning: {warning}")
+                if args.learn:
+                    _print_learned(project, target.name, learned)
     return 0
 
 

@@ -13,6 +13,7 @@ from ..store import Store
 
 if TYPE_CHECKING:
     from ..inventory import Inventory
+    from ..learn import LearnedTarget
 
 
 @dataclass(frozen=True)
@@ -23,6 +24,7 @@ class DetectionContext:
     store: Store
     now: datetime
     inventory: Inventory | None = None
+    learned: LearnedTarget | None = None
 
     @property
     def page_origin(self) -> str | None:

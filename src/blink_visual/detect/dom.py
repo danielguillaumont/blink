@@ -112,6 +112,11 @@ class DomDetector:
             after_dom = ctx.store.get_blob(ctx.current.blobs["dom"]).decode("utf-8")
         except (KeyError, StoreError):
             return []
+        if ctx.learned is not None:
+            from ..capture.normalize import normalize_dom
+
+            before_dom = normalize_dom(before_dom, ctx.learned.normalize)
+            after_dom = normalize_dom(after_dom, ctx.learned.normalize)
         before = extract_region(before_dom, selector)
         after = extract_region(after_dom, selector)
         if before is None:
