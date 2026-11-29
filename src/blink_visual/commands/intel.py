@@ -73,7 +73,8 @@ def run_update(args: argparse.Namespace) -> int:
     config = project.config.intel
     fetcher = OfflineFetcher() if args.offline else HttpFetcher(timeout=config.timeout_seconds)
     with project.open_store() as store, intel_context(project, create=True) as intel:
-        assert intel is not None
+        if intel is None:  # pragma: no cover - create=True always opens the cache
+            raise BlinkError("cannot open the intel cache")
         summary = update_intel(
             project,
             store,
@@ -116,7 +117,8 @@ def run_import(args: argparse.Namespace) -> int:
     source = args.source or args.file.name
     result = parse_iocs(data, fmt=args.fmt, source=source, filename=args.file.name)
     with intel_context(project, create=True) as intel:
-        assert intel is not None
+        if intel is None:  # pragma: no cover - create=True always opens the cache
+            raise BlinkError("cannot open the intel cache")
         removed = intel.db.clear_iocs(source) if args.replace else 0
         intel.db.add_iocs(result.iocs)
         total = len(intel.db.iocs())

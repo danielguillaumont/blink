@@ -55,6 +55,7 @@ the per-target `auth:` setting can be tested.
 | `field_read_only` | A CDN script reads the card number field when it changes and discards the value (`dataflow.field_read`) |
 | `cloaked_by_user_agent` | An inert extra CDN script, served only to mobile user agents (`cloaking.divergence`; per-profile detectors miss it when it was there at baseline time) |
 | `obfuscated_inert_script` | An inert CDN script, string-array obfuscated with javascript-obfuscator (`scripts.added`, with deobfuscation evidence; no YARA match) |
+| `cdn_domain_changed_owner` | The CDN domain moves to a new registrar and nameservers in the lab's simulated RDAP registry, and `widget.js` changes (`intel.domain_changed` with an intel cache; `scripts.sri_mismatch` either way) |
 | `correlated_read_and_beacon` | Two CDN scripts: one reads the card field and discards it, the other beacons `{"ping":1}` (`dataflow.correlated`) |
 
 Switch scenarios over HTTP with `POST /__admin/scenario?scenario=NAME`. The canary scenarios
@@ -66,6 +67,11 @@ is given. The tests pass the run's canary this way.
 `Content-Security-Policy-Report-Only` that reports to a **loopback** `blink collect`
 (`report-uri`, `report-to` with `Reporting-Endpoints`, or both). Any other endpoint is
 rejected. Leave out `endpoint` to stop.
+
+`GET /__admin/rdap/domain/NAME` is a simulated RDAP registry (RFC 9083) for
+`blink intel update`. `lab_intel()` in `blink_visual.lab` gives the `intel:` settings that
+point Blink at it, name the CDN `cdn.blink-lab.example` through `host_aliases`, and turn off
+library downloads, so intel tests never leave loopback.
 
 ## Safety rules
 

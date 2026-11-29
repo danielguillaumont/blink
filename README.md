@@ -120,12 +120,13 @@ blink scan --fail-on high                              # exit 1 on high or criti
 blink daemon --metrics-port 9464                       # scheduled scans and alerts
 blink serve                                            # dashboard on http://127.0.0.1:8765
 blink collect                                          # CSP reports from real browsers (behind TLS)
+blink intel update                                     # library fingerprints, OSV, RDAP (cached)
 blink report                                           # signed audit evidence
 ```
 
 The PyPI distribution is `blink-checkout`; the command is `blink`. Until the first PyPI
 upload, install a release wheel instead:
-`pipx install "blink-checkout[capture,server] @ git+https://github.com/danielguillaumont/blink@v2.3.0"`.
+`pipx install "blink-checkout[capture,server] @ git+https://github.com/danielguillaumont/blink@v2.4.0"`.
 Full documentation: <https://danielguillaumont.github.io/blink/>.
 
 Or run the container image (`ghcr.io/danielguillaumont/blink:2`, non-root, read-only root
@@ -193,6 +194,7 @@ report generated from the lab on every build.
 | Canary data-flow tracing | [docs/dataflow.md](docs/dataflow.md) |
 | Deobfuscation, YARA, cloaking | [docs/obfuscation-and-cloaking.md](docs/obfuscation-and-cloaking.md) |
 | Real-user CSP reports (`blink collect`), `blink csp simulate` | [docs/real-user-telemetry.md](docs/real-user-telemetry.md) |
+| Threat intel: library provenance, OSV, RDAP domain age and ownership, IoCs | [docs/threat-intel.md](docs/threat-intel.md) |
 | Daemon, alerts, sinks, ledger, metrics | [docs/operations.md](docs/operations.md) |
 | Dashboard, API and its security model | [docs/dashboard.md](docs/dashboard.md) |
 | Audit evidence report | [docs/report.md](docs/report.md) |

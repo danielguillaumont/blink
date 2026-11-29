@@ -402,3 +402,51 @@ uploaded. Full detail is in [releasing.md](releasing.md).
   - Reports can be forged at the rate limit for allowed origins, so `rum.*` findings are
     leads to verify.
   - The collector must share the project's store.
+
+## Phase 19: Threat intel and provenance (release v2.4.0)
+
+- **Date:** 2026-11-29
+- **PR:** #20
+- **Delivered:**
+  - **`blink intel update [--only libraries|osv|rdap] [--offline] [--force]`** fills a local
+    SQLite cache (`<store>/intel.db`, ADR 0011). Only this command reaches the network;
+    `blink scan` reads the cache and works offline. Sources:
+    - **Library fingerprints:** the SHA-256 of every `.js` file of the newest stable versions
+      of 15 popular libraries (configurable), from the jsDelivr API.
+    - **OSV.dev advisories** for every fingerprinted version.
+    - **RDAP** registration date, registrar and nameservers, with history, for every
+      third-party domain in baselines and recent snapshots (IANA bootstrap, or `rdap_url`).
+  - **`blink intel import FILE`:** plain-text lists (defanged entries accepted), CSV and MISP
+    JSON (attributes, objects and composite types); domains, IPs, URLs and SHA-256/384 hashes.
+    Also `blink intel status`.
+  - **New detector `intel`:**
+    - `provenance_mismatch` (high): the URL names a fingerprinted version but the content
+      matches none of its published files.
+    - `vulnerable_library` (medium; high for critical advisories).
+    - `new_domain` (high, under 30 days).
+    - `domain_changed` (critical for script hosts, otherwise high): registrar, nameservers or
+      registration date changed since the baseline.
+    - `ioc_match` (critical).
+  - **Severity enrichment:** other findings gain `domain_age_days`, `domain_registrar`,
+    `library` and `library_version`. A new default rule makes a new destination on a domain
+    under 30 days old critical.
+  - **Lab:** a new scenario `cdn_domain_changed_owner` (a simulated RDAP registry at
+    `/__admin/rdap/domain/NAME`, plus an inert changed widget) and `lab_intel()` settings.
+  - **Fetching:** HTTPS only (redirects included), plain HTTP only to loopback, a 20 MB cap
+    and a generic User-Agent.
+  - **Docs:** `docs/threat-intel.md` and ADR 0011; updated configuration, detectors, lab,
+    threat model (B10) and README.
+- **Acceptance:**
+  - Network calls are fully mocked in the unit tests (`tests/test_intel.py`). They use
+    jsDelivr, OSV and RDAP responses recorded on 2026-11-29 (`tests/fixtures/intel/`).
+  - Offline mode uses the cache only: `update --offline` makes no calls, and a scan with
+    urllib patched to fail still produces intel findings.
+  - The provenance test fingerprints the published jQuery 3.7.1 from the recorded listing and
+    identifies the real `jquery.min.js` fetched from npm into the test cache. A tampered copy
+    gives `provenance_mismatch`.
+  - Lab e2e (`tests/test_intel_e2e.py`): `intel.domain_changed` is critical for the CDN
+    domain, and clean again after the owner reverts.
+- **Known gaps:**
+  - The registrable domain uses a short built-in suffix list, not the Public Suffix List.
+  - Provenance can't judge custom bundles.
+  - RDAP coverage depends on the registry.
