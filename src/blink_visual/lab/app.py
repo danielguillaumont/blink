@@ -97,7 +97,6 @@ class LabState:
             self.scenario = name
             self.canary = canary or DEFAULT_LAB_CANARY
 
-
     def register_run_canary(self, canary: str) -> str:
         """Remember ``canary`` for one scan's browser session; returns the session's token."""
         check_lab_canary(canary)

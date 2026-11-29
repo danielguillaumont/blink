@@ -143,8 +143,9 @@ Where Blink is weaker:
 - Commercial products run fleets of vantage points and have threat-research teams behind
   them. Blink is a single host plus your own rules.
 
-Choose Blink when you want self-hosted detection with evidence an assessor accepts, and add a
-strict CSP as the preventive control.
+Choose Blink when you want self-hosted detection with signed evidence for PCI DSS 6.4.3 and
+11.6.1 that verifies offline against a key you hold (whether it meets your assessment is your
+QSA's call), and add a strict CSP as the preventive control.
 
 ## Architecture
 
@@ -202,7 +203,7 @@ blink report                                           # signed audit evidence
 
 The PyPI distribution is `blink-checkout`; the command is `blink`. Until the first PyPI
 upload, install a release wheel instead:
-`pipx install "blink-checkout[capture,server] @ git+https://github.com/danielguillaumont/blink@v2.5.0"`.
+`pipx install "blink-checkout[capture,server] @ git+https://github.com/danielguillaumont/blink@v2.6.0"`.
 Full documentation: <https://danielguillaumont.github.io/blink/>.
 
 Or run the container image (`ghcr.io/danielguillaumont/blink:2`, non-root, read-only root

@@ -99,7 +99,7 @@ The rest of the engineering:
 - **Code:** about 20k lines of typed Python (strict mypy on new code) and about 11k lines of
   tests. CI runs on Linux and Windows across Python 3.11 and 3.12, with bandit, pip-audit,
   CodeQL and a Docker demo smoke test.
-- **Releases:** v2.0.0 through v2.5.0, each reproducible from a tag, with a CycloneDX SBOM and
+- **Releases:** v2.0.0 through v2.6.0, each reproducible from a tag, with a CycloneDX SBOM and
   container build provenance.
 
 ## What I'd do next
