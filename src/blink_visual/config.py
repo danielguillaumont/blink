@@ -592,6 +592,20 @@ class TargetConfig(_Model):
         return self
 
 
+class AiConfig(_Model):
+    """``blink explain`` (the ``[ai]`` extra). Off unless a user runs the command; advisory only."""
+
+    model: str = "claude-opus-5-5"
+    """Anthropic model id used for triage summaries."""
+    effort: Literal["low", "medium", "high", "xhigh", "max"] = "medium"
+    max_tokens: int = Field(default=8000, ge=512, le=64000)
+    api_key_env: str = "ANTHROPIC_API_KEY"
+    """Environment variable holding the API key (never put the key in blink.yaml)."""
+    timeout_seconds: float = Field(default=120.0, gt=0, le=900)
+    max_diff_lines: int = Field(default=300, ge=10, le=2000)
+    """Lines of the (deobfuscated) script diff sent with the finding."""
+
+
 class BlinkConfig(_Model):
     version: Literal[1] = 1
     store: str = ".blink"
@@ -604,6 +618,7 @@ class BlinkConfig(_Model):
     yara: YaraConfig = Field(default_factory=YaraConfig)
     collect: CollectConfig = Field(default_factory=CollectConfig)
     intel: IntelConfig = Field(default_factory=IntelConfig)
+    ai: AiConfig = Field(default_factory=AiConfig)
     schedule: ScheduleConfig = Field(default_factory=ScheduleConfig)
     alerts: AlertsConfig = Field(default_factory=AlertsConfig)
     targets: list[TargetConfig] = Field(default_factory=list)
