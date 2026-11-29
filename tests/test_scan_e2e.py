@@ -46,6 +46,11 @@ EXPECTED: dict[str, list[tuple[str, str, Severity]]] = {
     ],
     "new_beacon_destination": [("network", "new_destination", H)],
     "visual_payment_area_changed": [("visual", "region_changed", M)],
+    # Phase 16 scenarios, seen by the v2.0 detectors alone (dataflow off on this target).
+    "canary_beacon_base64": [("scripts", "added", H), ("network", "new_destination", M)],
+    "canary_ws_hex": [("scripts", "added", H), ("network", "new_destination", M)],
+    "field_read_only": [("scripts", "added", H)],
+    "correlated_read_and_beacon": [("scripts", "added", H), ("network", "new_destination", M)],
 }
 
 

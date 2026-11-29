@@ -18,6 +18,8 @@ HEADER = (
     "# Blink configuration. Reference: docs/configuration.md\n"
     "# Every target is captured once per profile. Masks hide volatile regions from the visual\n"
     "# detector; normalize rules remove volatile values (CSRF tokens, timestamps) from the DOM.\n"
+    "# dataflow types unique test values (never real card data) into the payment form and\n"
+    "# reports scripts that read card fields or send the values to unapproved destinations.\n"
 )
 INVENTORY = (
     "# Blink script inventory (PCI DSS 6.4.3). Commit this file and review changes to it.\n"
@@ -51,7 +53,9 @@ def build_config(args: argparse.Namespace) -> dict[str, Any]:
     if args.lab:
         from ..lab import lab_target
 
-        targets.append(lab_target("http://127.0.0.1:8780/checkout"))
+        targets.append(
+            {**lab_target("http://127.0.0.1:8780/checkout"), "dataflow": {"enabled": True}}
+        )
     elif args.url:
         targets.append(
             {
@@ -60,6 +64,7 @@ def build_config(args: argparse.Namespace) -> dict[str, Any]:
                 "profiles": ["desktop-chrome", "mobile-safari-ish"],
                 "payment_region": "form",
                 "masks": [],
+                "dataflow": {"enabled": True},
             }
         )
     return {

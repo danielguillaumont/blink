@@ -44,6 +44,10 @@ targets:
       regexes:                   # applied last to the serialized DOM
         - pattern: 'build-[0-9a-f]{8}'
           replacement: 'build-<id>'
+    dataflow:                    # canary data-flow tracing (see dataflow.md)
+      enabled: true
+      observe_ms: 1500
+      data_destinations: [self]  # where card data may go: 'self' or URL prefixes
     visual:                      # Blink 1.0 engine on the payment-region screenshot
       threshold: 15              # max-channel difference that counts as changed (0-255)
       min_region_pixels: 25      # ignore connected changes smaller than this

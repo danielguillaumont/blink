@@ -257,3 +257,49 @@ uploaded. Full detail is in [releasing.md](releasing.md).
   - Visual masks are skipped when the payment region changes size between captures.
   - The floating `v2` tag (used by the GitHub Action) still points at v2.0.0. Moving it needs
     a tag force-push, which was left to the maintainer.
+
+## Phase 16: Canary data-flow tracing and field-access attribution
+
+- **Date:** 2026-11-29
+- **PR:** #17
+- **Delivered:**
+  - **`targets[].dataflow`** (`enabled`, `autofill`, `observe_ms`, `fields`,
+    `data_destinations`, `field_readers`). It's off by default for existing targets and on in
+    `blink init` (ADR 0008).
+  - **Canary autofill:** each capture's canary (Luhn-valid PAN in the `411111` test range,
+    random name, `.invalid` e-mail, postcode, phone) is typed into recognised payment and
+    personal-data fields, and the filled fields are masked in screenshots. Nothing is
+    submitted.
+  - **In-page hooks** (an init script, before page scripts): `value` getters and `FormData`
+    for field reads; `fetch`, XHR, `sendBeacon`, `WebSocket.send`, img/script `src` (setter and
+    `setAttribute`), `form.submit`, `postMessage` and `EventSource` for sends. Callers come from
+    the stack, and `eval` is flagged. The wrappers keep native `toString`, and the log sits
+    behind a random, non-enumerable key.
+  - **Network layer:** every request (URL, headers, body) and WebSocket frame is searched in
+    memory, then discarded.
+  - **Canary matcher:** URL (repeated), base64 / base64url (nested), hex, JSON escapes and
+    reversal as layers; raw, reversed, ROT-n / digit-shift and separator-stripped variants in
+    each layer; the transform chain is recorded. It's bounded against hostile input.
+  - **Detectors:** `dataflow.exfiltration` (critical), `dataflow.field_read` (high),
+    `dataflow.correlated` (high), with attribution to the first unapproved script on the stack
+    and a confidence level.
+  - **Inventory:** `reads_payment_fields` and `data_destinations` per script;
+    `blink approve --reads-payment-fields --data-destination URL`.
+  - **Dashboard:** a "Data flow" tab per run (`/runs/{id}/dataflow`, JSON API) with an inline
+    SVG field → script → destination diagram and the transform chains.
+  - **Lab:** `canary_beacon_base64`, `canary_ws_hex`, `field_read_only` and
+    `correlated_read_and_beacon`, a WebSocket sink, and a harness canary via
+    `/__admin/scenario?canary=` (only `411111` Luhn-valid test numbers are accepted). Safety
+    tests enforce one policy per fixture type. `websockets` was added to the `[server]` extra.
+  - **Docs:** `docs/dataflow.md`, ADR 0008, and updates to the detectors, lab, inventory,
+    configuration, dashboard and threat model pages.
+- **Acceptance:**
+  - Hypothesis round trip: `encode(canary)` is always found, for every field, obfuscation and
+    up to 3 nested encodings (`tests/test_dataflow_matcher.py`).
+  - Each canary scenario gives its detector on both profiles (`tests/test_dataflow_e2e.py`).
+  - `clean` and all 12 v2.0 scenarios give no dataflow findings on both profiles.
+- **Known gaps:**
+  - Encrypted payloads are caught only by correlation, and only when the destination is new.
+  - Autofill is limited to main-frame fields.
+  - Requests made outside the hooked APIs are matched but not attributed.
+  - CVC and expiry are too short to match on their own.

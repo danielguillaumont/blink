@@ -50,16 +50,30 @@ the per-target `auth:` setting can be tested.
 | `new_beacon_destination` | `/api/config` tells `app.js` to beacon `{"ping":1}` to the sink |
 | `visual_payment_area_changed` | Changes the pay button styling (CSS only) |
 | `noise_only` | Extra noise only (cache-busting pixel, request id and ETag headers); must produce no findings |
+| `canary_beacon_base64` | A CDN script beacons a constant test card number, base64-encoded, to the sink (`dataflow.exfiltration`) |
+| `canary_ws_hex` | A CDN script sends a constant test card number, hex-encoded, over a WebSocket to the sink (`dataflow.exfiltration`) |
+| `field_read_only` | A CDN script reads the card number field when it changes and discards the value (`dataflow.field_read`) |
+| `correlated_read_and_beacon` | Two CDN scripts: one reads the card field and discards it, the other beacons `{"ping":1}` (`dataflow.correlated`) |
 
-Switch scenarios over HTTP with `POST /__admin/scenario?scenario=NAME`.
+Switch scenarios over HTTP with `POST /__admin/scenario?scenario=NAME`. The canary scenarios
+send the PAN given as `&canary=PAN` (a 16-digit, Luhn-valid number in Blink's `411111` test
+range; anything else is rejected), or the published test card `4111 1111 1111 1111` if none
+is given. The tests pass the run's canary this way.
 
 ## Safety rules
 
-The lab triggers detection signals; it never demonstrates theft (`BUILD_PLAN.md` section 5).
+The lab triggers detection signals; it never demonstrates theft (`BUILD_PLAN_2X.md` section 4,
+which narrows `BUILD_PLAN.md` section 5).
 
-- No fixture reads form field values, serializes payment inputs or sends user input.
-- The only payload ever sent is the constant `{"ping":1}`, and only to the localhost sink.
-- The only card number is the published test number 4242 4242 4242 4242, as placeholder text.
+- The v2.0 fixtures never read form fields. `reader.js` may **read** the card field, but only to
+  discard the value at once: no storage, no transmission, nothing derived from it.
+- A fixture may **send** a canary-shaped value only as a constant, or as the test value the
+  harness passes through the lab's `canary` query parameter. It is never read from a form field.
+- No fixture both reads a field and transmits anything. `correlated_read_and_beacon` uses two
+  separate scripts.
+- Payloads go only to the localhost sink. Card numbers are the published test numbers or
+  per-run canaries in the `411111` test range.
 - The lab refuses to bind to non-loopback addresses.
 
-`tests/test_lab.py` enforces these rules by scanning every lab script for forbidden patterns.
+`tests/test_lab.py` enforces these rules by scanning every lab script for forbidden patterns,
+with one policy per fixture type.

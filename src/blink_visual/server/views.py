@@ -8,11 +8,12 @@ from typing import Any
 from urllib.parse import urlsplit
 
 from ..alerts import ACTIVE, AlertManager
-from ..capture.models import Snapshot, origin_of
+from ..capture.models import DataflowRecord, Snapshot, origin_of
 from ..errors import BlinkError, StoreError
 from ..findings import Severity
 from ..inventory import Inventory, entry_for, load_inventory, suggested_id
 from ..project import Project
+from ..serde import to_jsonable
 from ..store import Store
 
 HIDDEN_HEADERS = frozenset({"set-cookie", "cookie", "authorization", "proxy-authorization"})
@@ -316,3 +317,126 @@ def settings(project: Project) -> dict[str, Any]:
 def blob_media_type(store: Store, digest: str) -> str | None:
     row = store.db.query_one("SELECT media_type FROM blobs WHERE sha256 = ?", (digest,))
     return None if row is None else str(row["media_type"])
+
+
+# -- data flow (Phase 16) --------------------------------------------------------------
+LANE_X = (20, 300, 580)
+NODE_W, NODE_H, ROW_H = 240, 34, 48
+
+
+def flow_diagram(record: DataflowRecord) -> dict[str, Any]:
+    """Coordinates for a three-lane diagram: field → script → destination (inline SVG)."""
+    fields: list[str] = []
+    scripts: list[str] = []
+    destinations: list[str] = []
+
+    def slot(items: list[str], item: str) -> int:
+        if item not in items:
+            items.append(item)
+        return items.index(item)
+
+    edges: list[dict[str, Any]] = []
+    for read in record.reads:
+        script = read.scripts[0] if read.scripts else "unknown script"
+        edges.append(
+            {
+                "kind": "read",
+                "from": ("field", slot(fields, f"{read.kind}: {read.field}")),
+                "to": ("script", slot(scripts, script)),
+                "label": f"read ×{read.count}" + (" (eval)" if read.evaluated else ""),
+                "alert": read.payment,
+            }
+        )
+    matched = {(m.destination, s) for m in record.matches for s in m.scripts}
+    chains = {m.destination: " → ".join(m.chain) or "raw" for m in record.matches}
+    for send in record.sends:
+        script = send.scripts[0] if send.scripts else "unknown script"
+        hit = (send.destination, script) in matched or (
+            send.destination in chains and not send.scripts
+        )
+        edges.append(
+            {
+                "kind": "send",
+                "from": ("script", slot(scripts, script)),
+                "to": ("destination", slot(destinations, send.destination)),
+                "label": send.api + (f" · canary {chains[send.destination]}" if hit else ""),
+                "alert": hit,
+            }
+        )
+    covered = {destinations[e["to"][1]] for e in edges if e["kind"] == "send" and e["alert"]}
+    for match in record.matches:
+        if match.destination not in covered:
+            covered.add(match.destination)
+            edges.append(
+                {
+                    "kind": "send",
+                    "from": ("script", slot(scripts, "unattributed (network layer)")),
+                    "to": ("destination", slot(destinations, match.destination)),
+                    "label": f"{match.location} · canary {' → '.join(match.chain) or 'raw'}",
+                    "alert": True,
+                }
+            )
+    lanes = {"field": (LANE_X[0], fields), "script": (LANE_X[1], scripts)}
+    lanes["destination"] = (LANE_X[2], destinations)
+    nodes = [
+        {"x": x, "y": 40 + i * ROW_H, "label": label[-38:], "title": label, "lane": lane}
+        for lane, (x, items) in lanes.items()
+        for i, label in enumerate(items)
+    ]
+
+    def point(end: tuple[str, int], side: str) -> tuple[int, int]:
+        x = lanes[end[0]][0] + (NODE_W if side == "out" else 0)
+        return x, 40 + end[1] * ROW_H + NODE_H // 2
+
+    lines = []
+    for edge in edges:
+        x1, y1 = point(edge["from"], "out")
+        x2, y2 = point(edge["to"], "in")
+        lines.append(
+            {
+                "x1": x1,
+                "y1": y1,
+                "x2": x2,
+                "y2": y2,
+                "lx": (x1 + x2) // 2,
+                "ly": (y1 + y2) // 2 - 6,
+                "label": edge["label"],
+                "alert": edge["alert"],
+            }
+        )
+    rows = max(len(fields), len(scripts), len(destinations), 1)
+    return {
+        "width": LANE_X[2] + NODE_W + 20,
+        "height": 60 + rows * ROW_H,
+        "nodes": nodes,
+        "lines": lines,
+        "lanes": [("Fields", LANE_X[0]), ("Scripts", LANE_X[1]), ("Destinations", LANE_X[2])],
+        "node_w": NODE_W,
+        "node_h": NODE_H,
+    }
+
+
+def dataflow_detail(store: Store, run_id: str) -> dict[str, Any]:
+    detail = run_detail(store, run_id)
+    sections = []
+    for result in detail["results"]:
+        snap = _snapshot(store, result.get("current_snapshot"))
+        record = snap.dataflow if snap is not None else None
+        findings = [
+            f
+            for f in detail["findings"]
+            if f["detector"] == "dataflow"
+            and f["target"] == result["target"]
+            and f["profile"] == result["profile"]
+        ]
+        sections.append(
+            {
+                "target": result["target"],
+                "profile": result["profile"],
+                "snapshot": result.get("current_snapshot"),
+                "record": to_jsonable(record) if record is not None else None,
+                "diagram": flow_diagram(record) if record is not None else None,
+                "findings": findings,
+            }
+        )
+    return {"run": detail["run"], "sections": sections}

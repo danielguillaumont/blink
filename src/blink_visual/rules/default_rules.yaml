@@ -425,6 +425,32 @@ rules:
       The scheduled scan could not load the payment page even after retries. Until it succeeds,
       changes on the page are not being evaluated.
 
+  # --- dataflow (canary tracing) ----------------------------------------------------
+  - id: dataflow.exfiltration
+    detector: dataflow
+    change_type: exfiltration
+    severity: critical
+    why: >-
+      A unique test value that Blink typed into the checkout (the canary) left the browser for
+      a destination that is not approved to receive card data. This is what a skimmer does.
+      Treat it as a suspected compromise: follow the incident runbook.
+  - id: dataflow.field-read
+    detector: dataflow
+    change_type: field_read
+    severity: high
+    why: >-
+      A script that is not authorized to touch card data read a payment field. Approve it with
+      `blink approve ID --reads-payment-fields` only if it must (PCI DSS 6.4.3), otherwise
+      remove it.
+  - id: dataflow.correlated
+    detector: dataflow
+    change_type: correlated
+    severity: high
+    why: >-
+      A script read a payment field, and a script from the same source sent data to a new,
+      unapproved destination. No canary was found in what it sent, which is what an encrypted
+      or hashed exfiltration looks like.
+
   # --- journeys -----------------------------------------------------------------------
   - id: journey.step-failed
     detector: journey

@@ -134,6 +134,11 @@ def create_app(project: Project, *, token: str, loopback: bool = True) -> FastAP
         with store() as s:
             return page(request, "run.html", **views.run_detail(s, run_id))
 
+    @app.get("/runs/{run_id}/dataflow", response_class=HTMLResponse, include_in_schema=False)
+    def dataflow_page(request: Request, run_id: str) -> HTMLResponse:
+        with store() as s:
+            return page(request, "dataflow.html", **views.dataflow_detail(s, run_id))
+
     @app.get(
         "/findings/{run_id}/{fingerprint}", response_class=HTMLResponse, include_in_schema=False
     )
@@ -233,6 +238,11 @@ def create_app(project: Project, *, token: str, loopback: bool = True) -> FastAP
     def api_run(run_id: str) -> dict[str, Any]:
         with store() as s:
             return views.run_detail(s, run_id)
+
+    @app.get("/api/runs/{run_id}/dataflow", tags=["read"])
+    def api_dataflow(run_id: str) -> dict[str, Any]:
+        with store() as s:
+            return views.dataflow_detail(s, run_id)
 
     @app.get("/api/findings/{run_id}/{fingerprint}", tags=["read"])
     def api_finding(run_id: str, fingerprint: str) -> dict[str, Any]:

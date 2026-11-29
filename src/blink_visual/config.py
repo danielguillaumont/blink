@@ -315,6 +315,49 @@ class AlertsConfig(_Model):
         return self
 
 
+FieldKind = Literal[
+    "pan", "cvc", "expiry", "cardholder", "email", "name", "postcode", "phone", "address"
+]
+
+
+class DataflowField(_Model):
+    """A field Blink should watch (and fill) that its heuristics don't recognise."""
+
+    selector: Selector
+    kind: FieldKind
+
+
+def _origin_or_self(value: str, what: str) -> str:
+    if value == "self":
+        return value
+    parts = urlsplit(value)
+    if parts.scheme not in {"http", "https", "ws", "wss"} or not parts.hostname:
+        raise ValueError(f"{what} must be 'self' or an http(s)/ws(s) URL prefix, got {value!r}")
+    return value
+
+
+class DataflowConfig(_Model):
+    """Canary data-flow tracing (Phase 16): watch who reads payment fields and where data goes."""
+
+    enabled: bool = False
+    """Off by default so existing baselines stay comparable; ``blink init`` turns it on."""
+    autofill: bool = True
+    """Fill recognised payment and personal-data fields with the run's canary values."""
+    observe_ms: int = Field(default=1500, ge=0, le=30_000)
+    """How long to watch the page after filling the fields."""
+    fields: list[DataflowField] = Field(default_factory=list)
+    data_destinations: list[str] = Field(default_factory=lambda: ["self"])
+    """Where card data may legitimately go: ``self`` (the page's origin) or URL prefixes."""
+    field_readers: list[str] = Field(default_factory=list)
+    """Scripts allowed to read payment fields besides inventory entries with
+    ``reads_payment_fields: true``: ``self`` (first-party and inline) or URL prefixes."""
+
+    @field_validator("data_destinations", "field_readers")
+    @classmethod
+    def _prefixes(cls, values: list[str]) -> list[str]:
+        return [_origin_or_self(v, "an entry") for v in values]
+
+
 class TargetConfig(_Model):
     name: Name
     url: str
@@ -340,6 +383,8 @@ class TargetConfig(_Model):
     """Named values for journey steps, e.g. ``{email: "{{faker.email}}"}``."""
     test_mode: bool = False
     """Set only for a store with a test payment gateway: allows a final ``submit`` step."""
+    dataflow: DataflowConfig = Field(default_factory=DataflowConfig)
+    """Canary data-flow tracing and payment-field access attribution."""
 
     @field_validator("url")
     @classmethod

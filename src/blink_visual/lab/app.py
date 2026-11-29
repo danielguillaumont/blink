@@ -14,7 +14,7 @@ from datetime import UTC, datetime
 from string import Template
 from typing import Any
 
-from fastapi import FastAPI, HTTPException, Request
+from fastapi import FastAPI, HTTPException, Request, WebSocket, WebSocketDisconnect
 from fastapi.responses import (
     HTMLResponse,
     JSONResponse,
@@ -23,8 +23,9 @@ from fastapi.responses import (
     Response,
 )
 
+from ..canary import TEST_BIN, luhn_valid
 from .fixtures import INLINE_CONFIG, asset, sri
-from .scenarios import DEFAULT_SCENARIO, SCENARIOS
+from .scenarios import DEFAULT_LAB_CANARY, DEFAULT_SCENARIO, SCENARIOS
 
 PROMOS = (
     "Free shipping on orders over EUR 50 this week only.",
@@ -63,13 +64,28 @@ class LabState:
     """Auth headers that reached the CDN or sink (they must only ever go to the shop)."""
     carts: dict[str, dict[str, bool]] = field(default_factory=dict)
     """Multi-step shop sessions: cart id -> progress flags. Never any customer data."""
+    canary: str = DEFAULT_LAB_CANARY
+    """The constant test card number the canary scenarios send (set by the test harness)."""
     _lock: threading.Lock = field(default_factory=threading.Lock, repr=False)
 
-    def set_scenario(self, name: str) -> None:
+    def set_scenario(self, name: str, canary: str | None = None) -> None:
         if name not in SCENARIOS:
             raise ValueError(f"unknown scenario '{name}'")
+        if canary is not None:
+            check_lab_canary(canary)
         with self._lock:
             self.scenario = name
+            self.canary = canary or DEFAULT_LAB_CANARY
+
+
+def check_lab_canary(value: str) -> None:
+    """Only Luhn-valid test numbers in Blink's ``411111`` canary range are accepted."""
+    if not (
+        value.isdigit() and len(value) == 16 and value.startswith(TEST_BIN) and luhn_valid(value)
+    ):
+        raise ValueError(
+            f"the lab canary must be a 16-digit, Luhn-valid test number starting {TEST_BIN}"
+        )
 
 
 def _csp(state: LabState, scenario: str) -> str | None:
@@ -118,6 +134,11 @@ def render_checkout(state: LabState, scenario: str) -> str:
         payment_extra = OVERLAY
     elif scenario == "visual_payment_area_changed":
         stylesheet = "style_changed.css"
+    elif scenario in DATAFLOW_SCRIPTS:
+        extra_head = "".join(
+            f'<script src="{state.cdn_origin}/lib/{name}" defer></script>'
+            for name in DATAFLOW_SCRIPTS[scenario]
+        )
     # A same-origin pixel exists in every scenario; noise_only rotates its cache-buster.
     cache_buster = secrets.token_hex(8) if scenario == "noise_only" else "0"
     body_extra += f'<img class="lab-pixel" alt="" src="/static/pixel.gif?cb={cache_buster}">'
@@ -138,6 +159,12 @@ def render_checkout(state: LabState, scenario: str) -> str:
     )
 
 
+DATAFLOW_SCRIPTS = {
+    "canary_beacon_base64": ("beacon.js",),
+    "canary_ws_hex": ("socket.js",),
+    "field_read_only": ("reader.js",),
+    "correlated_read_and_beacon": ("reader.js", "ping.js"),
+}
 CART_COOKIE = "lab_cart"
 PRODUCT = """<section class="summary" id="product">
 <h2>Lab notebook</h2><p>A5, dotted, 120 pages. EUR 30.00</p>
@@ -322,9 +349,9 @@ def build_shop(state: LabState) -> FastAPI:
         return {"scenario": state.scenario, "scenarios": list(SCENARIOS)}
 
     @app.post("/__admin/scenario")
-    def set_scenario(scenario: str) -> dict[str, object]:
+    def set_scenario(scenario: str, canary: str | None = None) -> dict[str, object]:
         try:
-            state.set_scenario(scenario)
+            state.set_scenario(scenario, canary)
         except ValueError as exc:
             raise HTTPException(400, str(exc)) from None
         return {"scenario": state.scenario, "scenarios": list(SCENARIOS)}
@@ -343,6 +370,16 @@ def build_cdn(state: LabState) -> FastAPI:
     @app.get("/lib/analytics.js")
     def analytics() -> Response:
         return _js(asset("analytics.js"), cors=True)
+
+    @app.get("/lib/{name}.js")
+    def dataflow_fixture(name: str) -> Response:
+        if name not in {"reader", "ping", "beacon", "socket"}:
+            raise HTTPException(404)
+        sink_ws = "ws" + state.sink_origin.removeprefix("http")
+        script = Template(asset(f"{name}.js")).safe_substitute(
+            sink=state.sink_origin, sink_ws=sink_ws, constant=state.canary
+        )
+        return _js(script, cors=True)
 
     return app
 
@@ -364,5 +401,15 @@ def build_sink(state: LabState) -> FastAPI:
     @app.get("/frame", response_class=HTMLResponse)
     def frame() -> str:
         return asset("frame.html")
+
+    @app.websocket("/ws")
+    async def socket(websocket: WebSocket) -> None:
+        # Frames are received and discarded: fixtures only ever send constants.
+        await websocket.accept()
+        try:
+            while True:
+                await websocket.receive_text()
+        except WebSocketDisconnect:
+            return
 
     return app
