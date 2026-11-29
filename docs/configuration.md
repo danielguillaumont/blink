@@ -23,6 +23,14 @@ profiles:                        # optional custom browser profiles
     returning_visitor: false     # true: load the page once first (returning-visitor cookies)
     proxy: null                  # optional per-profile proxy, e.g. a regional egress
 
+collect:                        # blink collect, real-user CSP reports (see real-user-telemetry.md)
+  public_url: null              # e.g. https://reports.shop.example (behind TLS)
+  allowed_origins: []           # page origins accepted besides each target's own
+  rate_per_ip: 60               # reports per minute per client IP (burst_per_ip: 30)
+  rate_per_target: 1200         # per target (burst_per_target: 300)
+  max_unique_per_target: 5000   # storage quota (reports roll up per unique tuple)
+  window_days: 7                # how far back scans and the report look
+
 yara:                           # YARA matching of every script (see obfuscation-and-cloaking.md)
   enabled: true
   bundled: true                 # Blink's generic rules

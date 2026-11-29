@@ -55,3 +55,11 @@ I/O errors, or 3 if Chromium cannot render the PDF. `blink verify-report` return
 if not.
 
 See [pci-mapping.md](pci-mapping.md) for how each requirement element maps to the report.
+
+## Real-user telemetry
+
+When `blink collect` has received CSP reports in the last `collect.window_days`, the
+scope section lists, per target, the report volumes, the scripts customers' browsers
+loaded (and whether each is in the inventory), the destinations they reported, and how
+many reports were dropped by the abuse controls. See
+[real-user telemetry](real-user-telemetry.md).

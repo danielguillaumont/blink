@@ -119,12 +119,13 @@ blink approve SCRIPT_ID --justification "Checkout UI" --owner web-team
 blink scan --fail-on high                              # exit 1 on high or critical findings
 blink daemon --metrics-port 9464                       # scheduled scans and alerts
 blink serve                                            # dashboard on http://127.0.0.1:8765
+blink collect                                          # CSP reports from real browsers (behind TLS)
 blink report                                           # signed audit evidence
 ```
 
 The PyPI distribution is `blink-checkout`; the command is `blink`. Until the first PyPI
 upload, install a release wheel instead:
-`pipx install "blink-checkout[capture,server] @ git+https://github.com/danielguillaumont/blink@v2.2.0"`.
+`pipx install "blink-checkout[capture,server] @ git+https://github.com/danielguillaumont/blink@v2.3.0"`.
 Full documentation: <https://danielguillaumont.github.io/blink/>.
 
 Or run the container image (`ghcr.io/danielguillaumont/blink:2`, non-root, read-only root
@@ -161,11 +162,14 @@ example.
 
 ## Honest limitations
 
-- **One vantage point.** Blink sees what *its* browser receives. Skimmers that target only
-  certain countries, devices, returning customers or times of day can be missed. Run it from
-  where your customers are, and keep CSP and SRI as your preventive controls.
+- **One vantage point, mitigated.** Blink sees what *its* browsers receive. A profile matrix
+  (devices, locales, returning visitors, regional proxies) with cross-profile divergence, and
+  CSP reports from real customers (`blink collect`), narrow the gap. Skimmers that target
+  only logged-in users or a random share of visitors can still be missed. Keep CSP and SRI as
+  your preventive controls.
 - **Detection, not prevention.** Blink tells you within your scan interval. A strict CSP
-  (`blink suggest-csp` drafts one) and SRI block the attack in the first place.
+  (`blink suggest-csp` drafts one, `blink csp simulate` tests it) and SRI block the attack in
+  the first place.
 - **Dynamic scripts are a judgment call.** Vendor scripts that change daily cannot be pinned.
   Blink reports their changes with a static-analysis score that a careful attacker can evade.
 - **The ledger is tamper-evident, not tamper-proof.** Someone with both the signing key and
@@ -186,6 +190,9 @@ report generated from the lab on every build.
 | Configuration (`blink.yaml`) | [docs/configuration.md](docs/configuration.md) |
 | Detectors, rules, findings JSON schema | [docs/detectors.md](docs/detectors.md) |
 | Script inventory, approvals, risk score, CSP suggestions | [docs/inventory.md](docs/inventory.md) |
+| Canary data-flow tracing | [docs/dataflow.md](docs/dataflow.md) |
+| Deobfuscation, YARA, cloaking | [docs/obfuscation-and-cloaking.md](docs/obfuscation-and-cloaking.md) |
+| Real-user CSP reports (`blink collect`), `blink csp simulate` | [docs/real-user-telemetry.md](docs/real-user-telemetry.md) |
 | Daemon, alerts, sinks, ledger, metrics | [docs/operations.md](docs/operations.md) |
 | Dashboard, API and its security model | [docs/dashboard.md](docs/dashboard.md) |
 | Audit evidence report | [docs/report.md](docs/report.md) |

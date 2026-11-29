@@ -26,6 +26,7 @@ explanation. `--fail-on SEVERITY` (default `high`) sets the exit-code gate.
 | `journey` | `step_failed` | A [journey](journeys.md) step failed, so the payment page wasn't reached or evaluated (high). The evidence names the step and URL and includes a screenshot of where it broke. The run exits 3, like any failed capture. |
 | `dataflow` | `exfiltration`, `field_read`, `correlated` | With `dataflow: {enabled: true}`, Blink types a per-run canary into the payment form, hooks field reads and outgoing APIs, and searches every request and WebSocket frame for the canary through common encodings. A canary reaching an unapproved destination is critical; an unauthorized payment-field read is high. See [data-flow tracing](dataflow.md). |
 | `cloaking` | `divergence` | Run-level, with two or more profiles: a script, form or iframe (high) or destination (medium) that only some profiles received in the same run. See [cloaking](obfuscation-and-cloaking.md#cloaking). |
+| `rum` | `new_destination`, `script_unknown`, `hash_mismatch` | From CSP reports that customers' browsers sent to `blink collect` (profile `real-users`). See [real-user telemetry](real-user-telemetry.md). |
 | `inventory` | `unapproved`, `hash_mismatch` | Policy check against `blink.inventory.yaml` on every scan (see [inventory.md](inventory.md)). New, added and changed scripts also get a static `risk_score` (0–100). |
 
 A detector that crashes produces a `blink.detector_failed` finding instead of hiding changes.

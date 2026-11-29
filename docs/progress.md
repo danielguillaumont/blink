@@ -347,3 +347,58 @@ uploaded. Full detail is in [releasing.md](releasing.md).
   - Cloaking on login state, time or random sampling needs real-user telemetry (Phase 18).
   - Some desktop antivirus products lock files containing YARA test patterns; the unit tests
     keep those in memory.
+
+## Phase 18: Reporting API collector and CSP simulator (release v2.3.0)
+
+- **Date:** 2026-11-29
+- **PR:** #19
+- **Delivered:**
+  - **`blink collect`:** a FastAPI collector (`[server]` extra) with `POST /r/{target}`, CORS
+    preflight and `/healthz`. It accepts `application/reports+json` (`csp-violation`,
+    `csp-hash`) and legacy `application/csp-report`.
+  - **Abuse controls:**
+    - a 64 KB cap enforced while reading, and at most 100 reports per request;
+    - per-IP and per-target token buckets;
+    - strict parsing, with fields capped at 512 characters and URLs stripped of query and
+      fragment;
+    - an allowlist of targets and page origins;
+    - roll-ups with a per-target quota, never raw reports;
+    - dropped-report counters by reason.
+
+    These are documented in the threat model (B9).
+  - **Storage:** migration 3 adds `rum_reports` and `rum_dropped`.
+  - **`blink collect snippet TARGET`:** prints `Reporting-Endpoints` plus a report-only CSP
+    (built from the inventory or `--policy`, with `'report-sha256'`, `report-uri` and
+    `report-to`). `examples/caddy/Caddyfile` puts the collector behind TLS.
+  - **Findings during `blink scan`:** `rum.new_destination` (critical for form-action, high
+    for connect-src, otherwise medium), `rum.script_unknown` (high) and `rum.hash_mismatch`
+    (critical), all with the profile `real-users`.
+  - **`blink csp simulate TARGET --policy FILE | --from-inventory [--write-header FILE]`:**
+    the candidate policy is injected as report-only through request interception, journeys
+    work, and violations are collected from `securitypolicyviolation`.
+    `Capturer.context_hooks` was added, and the auth-header route now uses `fallback()`.
+  - **Report:** a "Real-user telemetry" table (volumes, scripts seen in the field with their
+    inventory status, destinations, dropped counts).
+  - **Lab:** `POST /__admin/reporting` (loopback collectors only) makes the checkout send a
+    report-only CSP.
+  - **Docs:** `docs/real-user-telemetry.md` and ADR 0010; updated configuration, detectors,
+    lab, report, threat model and README.
+- **Acceptance:**
+  - Contract tests on hand-written payloads (`tests/fixtures/reports/`).
+  - Hypothesis fuzzing of the parser (arbitrary JSON, report-like input, raw bytes).
+  - Rate-limit, size-cap (with and without Content-Length), allowlist and quota tests
+    (`tests/test_rum.py`).
+  - Lab e2e: real Chromium sends report-only CSP violations to a local collector, and
+    `blink scan` turns them into `rum.new_destination`, while the scanner itself sees a clean
+    page (`tests/test_rum_e2e.py`).
+  - `csp simulate` catches the lab's inline script under a policy without its hash.
+- **Skipped / xfail:**
+  - `test_reporting_api_delivery` and `test_csp_hash_reports` are `xfail(strict=False)`. The
+    bundled headless Chromium (159) delivered legacy `report-uri` reports at once, but in
+    this environment never delivered Reporting API uploads, even with
+    `--short-reporting-delay`. `csp-hash` depends on that delivery. Both formats are covered
+    by the contract tests.
+- **Known gaps:**
+  - Reports can be forged at the rate limit for allowed origins, so `rum.*` findings are
+    leads to verify.
+  - The collector must share the project's store.
