@@ -10,6 +10,9 @@ pipx install "blink-checkout[capture,server]"
 blink doctor
 ```
 
+Until the first PyPI upload, install the release from GitHub instead:
+`pipx install "blink-checkout[capture,server] @ git+https://github.com/danielguillaumont/blink@v2.6.0"`.
+
 `blink doctor` checks Python, the installed extras, Chromium, the configuration, the evidence
 store, the ledger key and the baselines. Every failed check comes with the command that fixes
 it. Chromium is the usual first fix: `blink doctor` prints the exact
@@ -69,3 +72,53 @@ blink serve                        # dashboard on http://127.0.0.1:8765
 
 Read [operations](operations.md) for scheduling and alert sinks, and the
 [runbooks](runbooks/alert-fired.md) for what to do when an alert fires.
+
+## More commands
+
+```bash
+blink baseline --learn                                 # capture 3x, learn rotating values, record the baseline
+blink approve SCRIPT_ID --justification "Checkout UI" --owner web-team
+blink suggest-csp TARGET                               # draft a CSP from the approved inventory
+blink csp simulate TARGET                              # list what a candidate CSP would block (report-only)
+blink collect                                          # CSP reports from real browsers (behind TLS)
+blink intel update                                     # library fingerprints, OSV, RDAP (cached)
+blink evidence export --run RUN_ID                     # signed forensic bundle (verify offline)
+blink report                                           # signed audit evidence
+```
+
+See [learned baselines](learning.md), [inventory](inventory.md),
+[real-user telemetry](real-user-telemetry.md), [threat intel](threat-intel.md),
+[evidence bundles](evidence.md) and the [audit report](report.md).
+
+## Container image
+
+The image is non-root, runs with a read-only root filesystem and keeps its state in `/data`:
+
+```bash
+docker run --rm --read-only --tmpfs /tmp --shm-size 256m -v blink-data:/data   ghcr.io/danielguillaumont/blink:2 scan --fail-on high
+```
+
+## In CI (GitHub Actions)
+
+```yaml
+- uses: danielguillaumont/blink@v2
+  with:
+    url: https://staging.example.com/checkout   # a site you own; or commit a blink.yaml
+    fail-on: high
+```
+
+The action installs Blink and Chromium, records a baseline if none is cached, scans, uploads
+`scan.json` and the signed report as an artifact, and fails the job on findings at or above
+`fail-on`. See
+[`action.yml`](https://github.com/danielguillaumont/blink/blob/main/action.yml) for all inputs
+and [`action-sample.yml`](https://github.com/danielguillaumont/blink/blob/main/.github/workflows/action-sample.yml)
+for a working example.
+
+## Exit codes
+
+| Code | Meaning |
+|---|---|
+| `0` | Clean, or the gate passed |
+| `1` | Findings at or above `--fail-on` (or a failed ledger/report verification) |
+| `2` | Usage, configuration or I/O error |
+| `3` | Capture failed: target unreachable or timed out ([runbook](runbooks/troubleshooting-capture.md)) |

@@ -38,12 +38,17 @@ markdown_extensions:
   - toc:
       permalink: true
   - pymdownx.details
-  - pymdownx.superfences
+  - pymdownx.superfences:
+      custom_fences:
+        - name: mermaid
+          class: mermaid
+          format: !!python/name:pymdownx.superfences.fence_code_format
   - pymdownx.highlight
   - pymdownx.inlinehilite
 
 nav:
   - Home: index.md
+  - Architecture: architecture.md
   - Getting started:
       - Install and first scan: getting-started.md
       - Configuration: configuration.md
@@ -66,6 +71,7 @@ nav:
       - Audit report: report.md
       - Sample signed report: sample-report.md
       - Findings schema: findings-schema.md
+      - "Blink 1.0: visual comparison": visual-compare.md
   - Runbooks:
       - An alert fired: runbooks/alert-fired.md
       - Rebaselining: runbooks/rebaselining.md
@@ -75,6 +81,7 @@ nav:
       - "Real-world validation: WooCommerce": realworld-validation.md
       - "Fresh-eyes review (Nov 2026)": review-2026-11.md
       - Case study: case-study.md
+      - How Blink compares: comparison.md
   - Compliance and security:
       - PCI DSS mapping: pci-mapping.md
       - Threat model: threat-model.md

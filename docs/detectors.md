@@ -12,6 +12,25 @@ explanation. `--fail-on SEVERITY` (default `high`) sets the exit-code gate.
 | 2 | Usage or configuration error, or a target/profile has no baseline |
 | 3 | A capture failed (target unreachable or timed out) |
 
+## Summary by PCI DSS requirement
+
+| Detector | Finds | Requirement |
+|---|---|---|
+| Scripts and inventory | New, removed or changed scripts (external, inline, in frames); scripts not in the approved inventory; pinned-hash mismatches; static-analysis risk score (0–100) for skimmer patterns | 6.4.3, 11.6.1 |
+| Headers and CSP | Removed or weakened `Content-Security-Policy` (`unsafe-inline`, wildcards), missing HSTS, framing and other security headers | 11.6.1 |
+| Network | New destinations the page sends requests or beacons to | 11.6.1 |
+| Payment form | Changed form `action`, new fields, hidden iframes, overlays | 11.6.1 |
+| Data flow | A per-run test card typed into the form and found leaving the page (through base64, hex, URL-encoding, reversal); scripts reading payment fields; read-then-send correlation | 11.6.1 |
+| Cloaking | Scripts, destinations or forms that only some profiles (device, locale, region) receive | 11.6.1 |
+| Threat intel | Library files that don't match their published version, vulnerable libraries, newly registered or re-registered domains, IoC matches | 6.4.3, 11.6.1 |
+| Real-user telemetry | CSP violation reports from customers' browsers (`blink collect`) | 11.6.1 |
+| Visual | Pixel and structural changes in the payment region (the Blink 1.0 engine) | supporting |
+| Schedule | Missed weekly evaluations and repeated capture failures | 11.6.1 |
+
+Findings are deduplicated into alerts (open → acknowledged → resolved or accepted change) and
+can be sent to Slack, Teams, webhooks, e-mail, syslog/CEF, Splunk, Elastic, OpenTelemetry or
+JSONL ([operations](operations.md)). The detail per detector follows.
+
 ## Detectors
 
 | Detector | Change types | Highlights |

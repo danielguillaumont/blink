@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import json
-import time
 
 import pytest
 from hypothesis import HealthCheck, given, settings
@@ -173,6 +172,7 @@ def test_shared_budget_stops_the_search_and_says_so():
     assert budget.exhausted is True
     assert find_canaries(hit, values, budget) == []  # exhausted: no more work at all
     assert find_canaries(hit, values) != []  # the same haystack without a budget matches
-    expired = Budget(seconds=0)
-    time.sleep(0.01)
+    # A deadline already in the past: Windows' monotonic clock ticks every ~15.6 ms, so
+    # Budget(seconds=0) plus a short sleep could still land in the same tick.
+    expired = Budget(seconds=-1)
     assert find_canaries(hit, values, expired) == [] and expired.exhausted
