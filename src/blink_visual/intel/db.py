@@ -213,6 +213,11 @@ class IntelDB:
             for r in self.db.query(sql, (sha256_b64,))
         ]
 
+    def file_names(self, library: str, version: str) -> list[str]:
+        """Every published script path of one version (``/dist/jquery.min.js``...)."""
+        sql = "SELECT file FROM library_files WHERE library = ? AND version = ? ORDER BY file"
+        return [str(r["file"]) for r in self.db.query(sql, (library, version))]
+
     # -- vulnerabilities --------------------------------------------------------------------
 
     def vuln_checked_at(self, library: str, version: str) -> str | None:

@@ -47,7 +47,9 @@ blink daemon ─► capture (headless Chromium) ─► snapshot ─► detectors
   ago" is a finding nobody has to interpret.
 - **Make the evidence hard to argue with.** Every run, approval and decision goes into a
   hash-chained ledger with an ed25519-signed head. Reports and forensic bundles are signed
-  with the same key and verify offline.
+  with the same key and verify offline. A signature proves origin only against a public key
+  the recipient got out of band, so a bundle checked only against the key it carries is
+  reported as `UNPINNED`, not `OK`.
 - **Fit into what teams already run.** The CLI gates CI (`blink scan --fail-on high`), and
   the daemon schedules scans and alerts Slack, Teams, e-mail, syslog/CEF, Splunk, Elastic or
   OpenTelemetry. The dashboard binds to loopback. The only internet-facing piece is the CSP

@@ -19,10 +19,17 @@ _STABLE = re.compile(r"^\d+\.\d+\.\d+$")
 
 @dataclass(frozen=True)
 class Claim:
-    """What a script's URL says it is: ``library`` and, when present, ``version``."""
+    """What a script's URL says it is: ``library`` and, when present, ``version``.
+
+    ``source`` is ``path`` when a CDN-style path names the package (``/npm/jquery@3.7.1/``,
+    ``/jquery@3.7.1/``, ``/ajax/libs/jquery/3.7.1/``) and ``filename`` when only the file name
+    does (``jquery-3.7.1.min.js``). A file name is weaker evidence: self-hosted copies are often
+    re-minified or rebuilt under the upstream name.
+    """
 
     library: str
     version: str | None
+    source: str = "path"
 
 
 def published_versions(fetcher: Fetcher, base: str, library: str, limit: int) -> list[str]:
@@ -123,5 +130,5 @@ def claimed_library(url: str, libraries: Iterable[str]) -> Claim | None:
             filename,
         )
         if match:
-            return Claim(library, match.group(1))
+            return Claim(library, match.group(1), "filename")
     return None

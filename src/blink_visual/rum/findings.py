@@ -4,8 +4,15 @@
   ``form-action``, ``img-src``...) that no baseline of the target ever contacted.
 - ``rum.script_unknown``: real browsers loaded (``csp-hash``) or were blocked from loading
   (``script-src``) a script that is neither in a baseline nor approved in the inventory.
-- ``rum.hash_mismatch``: a ``csp-hash`` report for a known script URL with another hash than
-  the baseline's, and the script isn't approved as ``dynamic``.
+- ``rum.hash_mismatch``: ``csp-hash`` reports for a known script URL with another hash than
+  the baseline's, and the script isn't approved as ``dynamic``. One finding per script, with a
+  sample of the reported hashes.
+- ``rum.reports_dropped``: reports were dropped because the storage quota was full or the
+  target's rate limit was hit, so the operator may be missing reports.
+
+Forged reports are possible (the collector can't authenticate browsers), so each change type
+yields at most :data:`MAX_FINDINGS_PER_TYPE` findings, the ones with the most reports, plus one
+summary finding for the rest.
 """
 
 from __future__ import annotations
@@ -20,7 +27,7 @@ from ..dataflow import strip_query
 from ..findings import Finding
 from ..store import Store
 from . import KEYWORD_BLOCKED, origin
-from .store import recent
+from .store import dropped, recent
 
 if TYPE_CHECKING:
     from ..inventory import Inventory
@@ -28,6 +35,9 @@ if TYPE_CHECKING:
 DETECTOR = "rum"
 PROFILE = "real-users"
 SCRIPT_DIRECTIVES = frozenset({"script-src", "script-src-elem", "script-src-attr"})
+MAX_FINDINGS_PER_TYPE = 50
+MAX_HASH_SAMPLES = 5
+BLINDING_REASONS = ("quota", "rate_target")
 
 
 @dataclass
@@ -38,18 +48,29 @@ class _Group:
     attributes: dict[str, Any]
     evidence: dict[str, Any]
     documents: set[str] = field(default_factory=set)
+    hashes: dict[str, int] = field(default_factory=dict)
     count: int = 0
     first_seen: str = ""
     last_seen: str = ""
 
     def add(self, row: dict[str, Any]) -> None:
         self.count += int(row["count"])
-        self.documents.add(str(row["document"]))
+        if len(self.documents) < 100:
+            self.documents.add(str(row["document"]))
+        if self.change_type == "hash_mismatch":
+            reported = str(row["hash"])
+            self.hashes[reported] = self.hashes.get(reported, 0) + int(row["count"])
         first, last = str(row["first_seen"]), str(row["last_seen"])
         self.first_seen = min(self.first_seen or first, first)
         self.last_seen = max(self.last_seen, last)
 
     def finding(self, target: str) -> Finding:
+        evidence = dict(self.evidence)
+        if self.hashes:
+            ranked = sorted(self.hashes.items(), key=lambda item: (-item[1], item[0]))
+            evidence["reported"] = ranked[0][0]
+            evidence["reported_hashes"] = [h for h, _ in ranked[:MAX_HASH_SAMPLES]]
+            evidence["distinct_hashes"] = len(ranked)
         return Finding(
             detector=DETECTOR,
             change_type=self.change_type,
@@ -59,13 +80,65 @@ class _Group:
             profile=PROFILE,
             attributes={**self.attributes, "reports": self.count},
             evidence={
-                **self.evidence,
+                **evidence,
                 "reports": self.count,
                 "documents": sorted(self.documents)[:20],
                 "first_seen": self.first_seen,
                 "last_seen": self.last_seen,
             },
         )
+
+
+def _capped(groups: list[_Group], target: str) -> list[Finding]:
+    """At most :data:`MAX_FINDINGS_PER_TYPE` findings per change type, plus one for the rest."""
+    by_type: dict[str, list[_Group]] = {}
+    for g in groups:
+        by_type.setdefault(g.change_type, []).append(g)
+    out: list[Finding] = []
+    for change_type, members in by_type.items():
+        members.sort(key=lambda g: (-g.count, g.subject))
+        out.extend(g.finding(target) for g in members[:MAX_FINDINGS_PER_TYPE])
+        rest = members[MAX_FINDINGS_PER_TYPE:]
+        if rest:
+            out.append(
+                Finding(
+                    detector=DETECTOR,
+                    change_type=change_type,
+                    subject=f"{change_type}:more",
+                    title=(
+                        f"{len(rest)} more {change_type.replace('_', ' ')} reports from real "
+                        "users' browsers, not listed one by one"
+                    ),
+                    target=target,
+                    profile=PROFILE,
+                    attributes={"more": len(rest), "reports": sum(g.count for g in rest)},
+                    evidence={"subjects": [g.subject for g in rest[:20]], "more": len(rest)},
+                )
+            )
+    return out
+
+
+def _dropped_findings(store: Store, target: str, days: int) -> list[Finding]:
+    counts = dropped(store, target, days=days)
+    out = []
+    for reason in BLINDING_REASONS:
+        n = counts.get(reason, 0)
+        if not n:
+            continue
+        why = "storage quota was full" if reason == "quota" else "target's rate limit was hit"
+        out.append(
+            Finding(
+                detector=DETECTOR,
+                change_type="reports_dropped",
+                subject=f"dropped:{reason}",
+                title=f"{n} real-user report(s) dropped in {days} days: the {why}",
+                target=target,
+                profile=PROFILE,
+                attributes={"reason": reason, "dropped": n},
+                evidence={"reason": reason, "dropped": n, "window_days": days, "by_reason": counts},
+            )
+        )
+    return out
 
 
 def _sri_sha256(hex_digest: str | None) -> str | None:
@@ -83,8 +156,9 @@ def rum_findings(
     inventory: Inventory | None = None,
 ) -> list[Finding]:
     rows = recent(store, target.name, days=days)
+    blind = _dropped_findings(store, target.name, days)
     if not rows:
-        return []
+        return blind
     page = origin(target.url)
     known_destinations = {page}
     known_scripts: dict[str, ScriptRecord] = {}
@@ -166,11 +240,10 @@ def rum_findings(
             if reported != expected:
                 group(
                     "hash_mismatch",
-                    f"script:{script_url}#{reported}",
+                    f"script:{script_url}",
                     f"Real users received different content for {script_url[:120]}",
                     script=script_url,
                     expected=expected,
-                    reported=reported,
                     approved=approved,
                 ).add(row)
-    return [g.finding(target.name) for g in groups.values()]
+    return [*_capped(list(groups.values()), target.name), *blind]

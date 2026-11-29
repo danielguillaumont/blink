@@ -11,7 +11,7 @@ from ..errors import StoreError
 from ..findings import Finding
 from ..jsanalysis import analyze
 from ..jsanalysis.deobfuscate import deobfuscate_cached
-from ..jsanalysis.yara_scan import looks_obfuscated
+from ..jsanalysis.yara_scan import YaraMatch
 from .base import DetectionContext
 
 SRI_ALGORITHMS = ("sha256", "sha384", "sha512")
@@ -142,12 +142,15 @@ class ScriptsDetector:
             if body is not None:
                 risk = analyze(body)
                 clean = deobfuscate_cached(script.sha256, body)
+                if clean.notes:
+                    evidence["deobfuscation"] = {"steps": [], "notes": list(clean.notes)}
                 if clean.changed:
                     text = clean.text.encode("utf-8")
                     evidence["deobfuscation"] = {
                         "steps": list(clean.steps),
                         "strings_resolved": clean.strings_resolved,
                         "blob": ctx.put_evidence(text, "text/javascript"),
+                        "notes": list(clean.notes),
                     }
                     attributes["deobfuscated"] = True
                     readable = analyze(text)
@@ -159,7 +162,13 @@ class ScriptsDetector:
         return replace(finding, attributes=attributes, evidence=evidence)
 
     def _yara(self, ctx: DetectionContext, scripts: dict[str, ScriptRecord]) -> list[Finding]:
-        """YARA matches on every current script, except approved scripts with a pinned hash."""
+        """YARA matches on every current script, except approved scripts with a pinned hash.
+
+        The raw source and, when deobfuscation changed it, the deobfuscated text are both
+        matched; the findings are the union (``matched_on`` says where a rule first matched).
+        A YARA error (timeout, too many matches) on one script becomes a ``yara_error``
+        finding for that script instead of failing the whole detector.
+        """
         rules = ctx.yara
         if rules is None:
             return []
@@ -174,12 +183,36 @@ class ScriptsDetector:
                 body = ctx.store.get_blob(script.sha256)
             except StoreError:
                 continue
-            matches, matched_on = rules.match(body), "raw"
-            if not matches and looks_obfuscated(body.decode("utf-8", errors="replace")):
-                clean = deobfuscate_cached(script.sha256, body)
-                if clean.changed:
-                    matches, matched_on = rules.match(clean.text.encode("utf-8")), "deobfuscated"
-            for match in matches:
+            matched: dict[tuple[str, str], tuple[YaraMatch, str]] = {}
+            errors: list[dict[str, str]] = []
+            sources = [("raw", body)]
+            clean = deobfuscate_cached(script.sha256, body)
+            if clean.changed:
+                sources.append(("deobfuscated", clean.text.encode("utf-8")))
+            for matched_on, data in sources:
+                try:
+                    found = rules.match(data)
+                except Exception as exc:  # yara.Error, yara.TimeoutError: keep scanning others
+                    message = str(exc).strip().splitlines()[0] if str(exc).strip() else ""
+                    errors.append(
+                        {"on": matched_on, "error": f"{type(exc).__name__}: {message}"[:300]}
+                    )
+                    continue
+                for match in found:
+                    matched.setdefault((match.namespace, match.rule), (match, matched_on))
+            approved = bool(entry and entry.approved)
+            if errors:
+                findings.append(
+                    Finding(
+                        detector=self.name,
+                        change_type="yara_error",
+                        subject=f"{key}#yara",
+                        title=f"YARA could not finish matching script {key[:100]}",
+                        attributes={"inline": script.inline, "approved": approved},
+                        evidence={"url": script.url, "blob": script.sha256, "errors": errors},
+                    )
+                )
+            for (_, _), (match, matched_on) in sorted(matched.items()):
                 findings.append(
                     Finding(
                         detector=self.name,
@@ -191,7 +224,7 @@ class ScriptsDetector:
                             "rule_severity": match.severity,
                             "matched_on": matched_on,
                             "inline": script.inline,
-                            "approved": bool(entry and entry.approved),
+                            "approved": approved,
                         },
                         evidence={
                             "url": script.url,

@@ -42,6 +42,17 @@ class Store:
         self.db = Database(root / DB_FILENAME)
         self.ledger = Ledger(self.db, root)
 
+    @classmethod
+    def open_read_only(cls, root: Path) -> Store:
+        """An existing store, opened without creating, migrating or writing anything (for
+        read-only consumers such as ``blink mcp``). Raises StoreError if there is none."""
+        store = cls.__new__(cls)
+        store.root = root
+        store.blobs = BlobStore(root / "objects")
+        store.db = Database(root / DB_FILENAME, read_only=True)
+        store.ledger = Ledger(store.db, root)
+        return store
+
     def close(self) -> None:
         self.db.close()
 

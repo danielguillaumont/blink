@@ -9,6 +9,12 @@ One :class:`DataflowSession` per capture:
    watches the page for a while;
 4. searches the recorded traffic for the canary (:mod:`.matcher`), then drops the bodies.
 
+Recording is bounded: identical requests are kept once, each destination origin keeps at most
+``MAX_PER_DESTINATION`` requests and the capture at most ``MAX_ITEMS``; a body longer than
+``MAX_BODY`` keeps its head and its tail (padding in front of a payload doesn't hide it).
+The search shares one work budget per capture. Whatever these bounds skip is written in the
+record's notes, so a partial inspection is never silent.
+
 Only descriptions are kept in the snapshot: which field kinds were filled, which scripts read
 which fields, which APIs sent to which destinations (without query strings) and where a canary
 was found, through which transforms. Field values, canary values and bodies are never stored.
@@ -16,6 +22,7 @@ was found, through which transforms. Field values, canary values and bodies are 
 
 from __future__ import annotations
 
+import hashlib
 import json
 import secrets
 from collections import defaultdict
@@ -27,7 +34,7 @@ from urllib.parse import urlsplit, urlunsplit
 from ..canary import Canary
 from ..capture.models import CanaryMatch, DataflowRecord, DataSend, FieldRead
 from .hooks import CANARY_FOR_KIND, PAYMENT_KINDS, fields_script, hooks_script
-from .matcher import find_canaries
+from .matcher import Budget, find_canaries
 
 if TYPE_CHECKING:
     from playwright.sync_api import BrowserContext, Locator, Page
@@ -37,7 +44,10 @@ if TYPE_CHECKING:
 __all__ = ["PAYMENT_KINDS", "DataflowSession", "strip_query"]
 
 MAX_BODY = 512 * 1024
+"""Bytes kept from the head of a body, and again from its tail when it is longer."""
 MAX_ITEMS = 2000
+MAX_PER_DESTINATION = 200
+"""Requests kept per destination origin, so junk sent to one host can't use up ``MAX_ITEMS``."""
 
 
 def strip_query(url: str) -> str:
@@ -52,6 +62,13 @@ class _Outgoing:
     resource_type: str
     headers: dict[str, str]
     body: bytes | None
+    tail: bytes | None = None
+    """The last ``MAX_BODY`` bytes of a body longer than ``MAX_BODY`` (``body`` is the head)."""
+
+
+def _destination_key(url: str) -> str:
+    parts = urlsplit(url)
+    return f"{parts.scheme}://{parts.netloc}"
 
 
 @dataclass
@@ -62,6 +79,12 @@ class DataflowSession:
     outgoing: list[_Outgoing] = field(default_factory=list)
     filled: list[str] = field(default_factory=list)
     notes: list[str] = field(default_factory=list)
+    budget_seconds: float | None = 30.0
+    """Wall-clock budget for searching all of this capture's traffic for the canary."""
+    _seen: set[bytes] = field(default_factory=set, repr=False)
+    _per_destination: dict[str, int] = field(default_factory=dict, repr=False)
+    _dropped: dict[str, int] = field(default_factory=dict, repr=False)
+    _truncated: int = 0
 
     # -- setup ----------------------------------------------------------------------------
     def install(self, context: BrowserContext) -> None:
@@ -69,8 +92,6 @@ class DataflowSession:
         context.add_init_script(hooks_script(self.key, extra))
 
     def on_request(self, request: Any) -> None:
-        if len(self.outgoing) >= MAX_ITEMS:
-            return
         try:
             body = request.post_data_buffer
         except Exception:  # some requests have no readable body
@@ -79,26 +100,44 @@ class DataflowSession:
             headers = dict(request.headers)
         except Exception:
             headers = {}
-        self.outgoing.append(
-            _Outgoing(
-                url=request.url,
-                method=request.method,
-                resource_type=request.resource_type,
-                headers=headers,
-                body=body[:MAX_BODY] if body else None,
-            )
-        )
+        self._keep(request.url, request.method, request.resource_type, headers, body)
 
     def on_websocket(self, websocket: Any) -> None:
         url = websocket.url
 
         def sent(payload: str | bytes) -> None:
-            if len(self.outgoing) >= MAX_ITEMS:
-                return
             data = payload.encode("utf-8") if isinstance(payload, str) else payload
-            self.outgoing.append(_Outgoing(url, "SEND", "websocket", {}, data[:MAX_BODY]))
+            self._keep(url, "SEND", "websocket", {}, data)
 
         websocket.on("framesent", sent)
+
+    def _keep(
+        self,
+        url: str,
+        method: str,
+        resource_type: str,
+        headers: dict[str, str],
+        body: bytes | None,
+    ) -> None:
+        digest = hashlib.blake2b(digest_size=16)
+        for part in (url, method, json.dumps(sorted(headers.items()))):
+            digest.update(part.encode("utf-8", errors="replace") + bytes(1))
+        digest.update(body or b"")
+        fingerprint = digest.digest()
+        if fingerprint in self._seen:
+            return  # an identical request was already recorded: nothing new to search
+        destination = _destination_key(url)
+        kept = self._per_destination.get(destination, 0)
+        if len(self.outgoing) >= MAX_ITEMS or kept >= MAX_PER_DESTINATION:
+            self._dropped[destination] = self._dropped.get(destination, 0) + 1
+            return
+        self._seen.add(fingerprint)
+        self._per_destination[destination] = kept + 1
+        tail = None
+        if body and len(body) > MAX_BODY:
+            tail, body = body[-MAX_BODY:], body[:MAX_BODY]
+            self._truncated += 1
+        self.outgoing.append(_Outgoing(url, method, resource_type, headers, body or None, tail))
 
     # -- during capture ---------------------------------------------------------------------
     def autofill(self, page: Page, timeout_ms: float) -> list[Locator]:
@@ -167,8 +206,9 @@ class DataflowSession:
         callers: dict[str, set[str]] = defaultdict(set)
         for send in sends:
             callers[send.destination].update(send.scripts)
-        matches = self._matches(callers)
+        matches = self._matches(callers, str(getattr(page, "url", "") or ""))
         self.outgoing.clear()  # bodies never outlive the capture
+        self._seen.clear()
         return DataflowRecord(
             instrumented=True,
             filled=tuple(sorted(set(self.filled))),
@@ -181,20 +221,45 @@ class DataflowSession:
 
     _inspected: int = 0
 
-    def _matches(self, callers: dict[str, set[str]]) -> tuple[CanaryMatch, ...]:
+    def _bounds_notes(self) -> None:
+        if self._dropped:
+            total = sum(self._dropped.values())
+            busiest = sorted(self._dropped.items(), key=lambda d: (-d[1], d[0]))[:3]
+            self.notes.append(
+                f"{total} outgoing request(s) not inspected: more than {MAX_ITEMS} in the capture"
+                f" or {MAX_PER_DESTINATION} to one destination (most to "
+                + ", ".join(f"{d} ({n})" for d, n in busiest)
+                + ")"
+            )
+        if self._truncated:
+            self.notes.append(
+                f"{self._truncated} body(ies) longer than {MAX_BODY} bytes: only the first and"
+                f" last {MAX_BODY} bytes were searched"
+            )
+
+    def _matches(self, callers: dict[str, set[str]], page_url: str = "") -> tuple[CanaryMatch, ...]:
         values = self.canary.values()
         found: dict[tuple[str, str, str], CanaryMatch] = {}
-        self._inspected = len(self.outgoing)
-        for item in self.outgoing:
+        self._inspected = 0
+        self._bounds_notes()
+        budget = Budget(seconds=self.budget_seconds)
+        page = _destination_key(page_url) if page_url else ""
+        # Other destinations first: if the budget runs out, it runs out on first-party traffic.
+        ordered = sorted(self.outgoing, key=lambda o: _destination_key(o.url) == page)
+        for item in ordered:
+            if budget.exhausted:
+                break
+            self._inspected += 1
             destination = strip_query(item.url)
             places: list[tuple[str, str | bytes]] = [("url", item.url)]
             places += [(f"header:{k.lower()}", v) for k, v in item.headers.items()]
+            where = "websocket" if item.resource_type == "websocket" else "body"
             if item.body:
-                places.append(
-                    ("websocket" if item.resource_type == "websocket" else "body", item.body)
-                )
+                places.append((where, item.body))
+            if item.tail:
+                places.append((where, item.tail))
             for location, haystack in places:
-                for match in find_canaries(haystack, values):
+                for match in find_canaries(haystack, values, budget):
                     key = (match.field, destination, location)
                     if key in found:
                         continue
@@ -207,6 +272,11 @@ class DataflowSession:
                         resource_type=item.resource_type,
                         scripts=tuple(sorted(callers.get(destination, ()))),
                     )
+        if budget.exhausted:
+            self.notes.append(
+                f"canary search stopped at its work budget after {self._inspected} of"
+                f" {len(self.outgoing)} recorded request(s); the rest were not searched"
+            )
         return tuple(sorted(found.values(), key=lambda m: (m.destination, m.field, m.location)))
 
 

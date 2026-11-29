@@ -167,19 +167,48 @@ MIGRATIONS: list[str] = [
 
 
 class Database:
-    def __init__(self, path: Path, migrations: Sequence[str] = MIGRATIONS) -> None:
+    def __init__(
+        self, path: Path, migrations: Sequence[str] = MIGRATIONS, *, read_only: bool = False
+    ) -> None:
+        """Open (and migrate) the database. ``read_only`` opens an existing file with SQLite's
+        ``mode=ro`` and ``query_only``: no migration, no journal-mode change, no writes."""
         self.path = path
+        self.read_only = read_only
         self._lock = threading.RLock()
         try:
-            self._conn = sqlite3.connect(
-                path, timeout=30, check_same_thread=False, isolation_level=None
-            )
+            if read_only:
+                if not path.is_file():
+                    raise StoreError(f"database {path} does not exist")
+                uri = path.resolve().as_uri() + "?mode=ro"
+                self._conn = sqlite3.connect(
+                    uri, uri=True, timeout=30, check_same_thread=False, isolation_level=None
+                )
+            else:
+                self._conn = sqlite3.connect(
+                    path, timeout=30, check_same_thread=False, isolation_level=None
+                )
         except sqlite3.Error as exc:
             raise StoreError(f"cannot open database {path}: {exc}") from None
         self._conn.row_factory = sqlite3.Row
+        if read_only:
+            self._conn.execute("PRAGMA query_only = ON")
+            self._check_version(migrations)
+            return
         self._conn.execute("PRAGMA foreign_keys = ON")
         self._conn.execute("PRAGMA journal_mode = WAL")
         self._migrate(migrations)
+
+    def _check_version(self, migrations: Sequence[str]) -> None:
+        current = self.schema_version
+        if current != len(migrations):
+            newer = current > len(migrations)
+            raise StoreError(
+                f"database {self.path} has schema {current}; this Blink expects "
+                f"{len(migrations)} and opens it read-only, so it won't migrate it",
+                hint="upgrade Blink to read this store"
+                if newer
+                else "run any other blink command (for example `blink doctor`) to upgrade it",
+            )
 
     def _migrate(self, migrations: Sequence[str]) -> None:
         with self._lock:

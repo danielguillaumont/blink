@@ -8,7 +8,7 @@ after the store's retention window has passed.
 ```bash
 blink evidence export --run 20261128T120000Z-ab12cd --by "dana@example.com"
 blink evidence export --from 2026-11-01 --to 2026-12-01 --out q4-evidence.zip
-blink evidence verify q4-evidence.zip --public-key "$(cat ledger_ed25519.pub)"
+blink evidence verify q4-evidence.zip --public-key ledger_ed25519.pub
 ```
 
 `--by` names who exported it. It goes into the custody record; the default is the OS user.
@@ -32,25 +32,44 @@ manifest hash, so the store itself keeps a record that the bundle exists.
 
 ## Verification
 
-`blink evidence verify` exits 0 only if all of these hold:
+`blink evidence verify` checks that:
 
-1. every file in the zip is listed in the manifest, and every listed file is present;
+1. every file in the zip is listed in the manifest, and every listed file is present and
+   readable (a corrupt member is a failure, never a crash);
 2. every file's SHA-256 and size match the manifest;
-3. the manifest signature verifies, against `--public-key` if you give one (recommended: pin
-   the key you got out of band, not the copy inside the bundle);
+3. the manifest signature verifies;
 4. each ledger record in the excerpt matches its own hash and follows the one before it, and
    the ledger head's signature verifies with the same key as the manifest.
 
-Anything else exits 1 and lists each problem, for example
-`runs/….json was modified (hash mismatch)`,
-`blobs/… is not listed in the manifest (added after export)` or
-`CUSTODY.json is listed in the manifest but missing`. Use `--json` for a machine-readable
-result. Verification runs offline and needs no Blink store.
+What the signature proves depends on the key it was checked against. Anyone who rebuilds a
+bundle can re-sign it and put their own public key inside, so the copy in the bundle proves
+only that the bundle is internally consistent. The result has three outcomes:
+
+| Outcome | Exit | When |
+|---|---|---|
+| `OK` | 0 | every check passes, against `--public-key` (a key or a `.pub` file you got out of band) or, with no `--public-key`, against this host's own ledger key (`<store>/keys/ledger_ed25519.pub`) when it is the key that signed the bundle |
+| `UNPINNED` | 2 | every check passes, but only against the key inside the bundle; `--allow-unpinned` makes this exit 0, with the warning still printed |
+| `FAILED` | 1 | any check fails; each problem is listed |
+
+Failures look like `runs/….json was modified (hash mismatch)`,
+`blobs/… is not listed in the manifest (added after export)`,
+`CUSTODY.json is listed in the manifest but missing` or
+`the bundle was signed with a different key than the pinned one`. `--json` gives a
+machine-readable result with `status` (`ok`, `unpinned`, `failed`) and `key_source`
+(`pinned`, `store`, `bundle`). Verification runs offline, and it never creates a Blink store.
+
+Hand the recipient the exporter's ledger public key, or its fingerprint, through a different
+channel than the bundle. `export` prints the `--public-key` path to use.
+
+Evidence blobs that the store no longer held at export time, for example because retention
+had pruned them, are listed in the manifest as `omitted_blobs`. They aren't silently left
+out, and `verify` reports them.
 
 ## Limits
 
-- The signature proves the bundle came from the holder of the ledger key and hasn't changed
-  since. It doesn't prove the captures themselves were honest. That rests on the scanning
+- Checked against a pinned key, the signature proves the bundle came from the holder of that
+  ledger key and hasn't changed since. Without a pinned key it proves nothing about origin
+  (see `UNPINNED` above). It doesn't prove the captures themselves were honest. That rests on the scanning
   host, as described in the [threat model](threat-model.md).
 - Custody records are appended by `export` only. If you pass a bundle on, keep your own
   hand-off log next to it; adding a file to the zip breaks verification, as it should.

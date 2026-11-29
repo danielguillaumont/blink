@@ -14,6 +14,7 @@ from pathlib import Path
 import pytest
 
 from blink_visual.jsanalysis.deobfuscate import (
+    MAX_CHECKSUM_NODES,
     MAX_SOURCE_BYTES,
     decode_escapes,
     deobfuscate,
@@ -117,3 +118,51 @@ def test_unresolvable_accessor_is_left_in_place():
     source = b'var _0xa = ["a", "b", "c"]; function g(i){ return _0xa[i - 9]; } g(0); g(x);'
     text, count = unroll_string_arrays(source)
     assert count == 0 and text == source
+
+
+def test_many_small_string_arrays_stay_linear():
+    # Was quadratic: 400 copies took ~17 s, a 2 MB script would have taken hours.
+    import time
+
+    source = "".join(
+        f"var a{i} = ['x', 'y', 'z']; function f{i}(k) {{ return a{i}[k]; }}\n" for i in range(2000)
+    ).encode()
+    started = time.monotonic()
+    text, _count = unroll_string_arrays(source)
+    assert time.monotonic() - started < 20
+    assert text == source  # no literal-index reads to resolve
+
+
+def test_huge_rotation_checksum_is_not_evaluated():
+    values = ", ".join(f"'{i}x'" for i in range(3000))
+    terms = "+".join(f"parseInt(g({i}))" for i in range(MAX_CHECKSUM_NODES))
+    target = sum(i + 5 for i in range(MAX_CHECKSUM_NODES))
+    source = (
+        f"var _0xa = [{values}]; function g(i) {{ i = i - 0; return _0xa[i]; }}"
+        f"(function (a, n) {{ while (true) {{ var c = {terms}; if (c === n) break;"
+        f" else a.push(a.shift()); }} }})(_0xa, {target}); g(1);"
+    ).encode()
+    text, count = unroll_string_arrays(source)
+    # Evaluated, the checksum would rotate the array 5 times and g(1) would be "6x".
+    assert count >= 1 and b'"1x"' in text
+
+
+def test_rotation_checksum_is_found():
+    values = ", ".join(f"'{i}x'" for i in range(3000))
+    terms = "+".join(f"parseInt(g({i}))" for i in range(3))
+    source = (
+        f"var _0xa = [{values}]; function g(i) {{ i = i - 0; return _0xa[i]; }}"
+        f"(function (a, n) {{ while (true) {{ var c = {terms}; if (c === n) break;"
+        " else a.push(a.shift()); } })(_0xa, 18); g(1);"
+    ).encode()
+    text, _count = unroll_string_arrays(source)
+    assert b'"6x"' in text  # 5 + 6 + 7 == 18 after 5 rotations
+
+
+def test_time_budget_returns_a_partial_result_with_a_note():
+    source = "".join(f"var v{i} = '\x41{i}';\n" for i in range(20000))
+    result = deobfuscate(source, budget_s=0)
+    assert result.notes and "time budget" in result.notes[0]
+    assert result.steps == ()
+    assert result.text == source  # nothing applied, not even beautify
+    assert deobfuscate("var a = '\x41';", budget_s=None).notes == ()

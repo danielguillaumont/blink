@@ -18,8 +18,9 @@ def add_parser(subparsers: Any, common: argparse.ArgumentParser) -> None:
         description=(
             "Sends one finding, redacted, with its deobfuscated script diff to the Anthropic "
             "API and prints a plain-English triage summary with next steps. Cookies, "
-            "credentials, query strings, non-security headers and canary values are removed "
-            "first; --dry-run prints exactly what would be sent and sends nothing. The answer "
+            "credentials, URL query strings, non-security headers, canary-shaped values and "
+            "the target's test data are removed first; --dry-run prints the redacted payload "
+            "and the digest a real call would record, and sends nothing. The answer "
             "is advisory and never changes severity or alert state. The API key is read from "
             "the environment variable named by ai.api_key_env (ANTHROPIC_API_KEY)."
         ),
@@ -34,7 +35,7 @@ def add_parser(subparsers: Any, common: argparse.ArgumentParser) -> None:
 
 
 def run_explain(args: argparse.Namespace) -> int:
-    from ..explain import build_payload, build_request, explain, make_client
+    from ..explain import build_payload, build_request, explain, make_client, request_sha256
 
     project = Project.load(args.config)
     config = project.config.ai
@@ -46,6 +47,8 @@ def run_explain(args: argparse.Namespace) -> int:
             request = build_request(payload, config)
             shown = {k: request[k] for k in ("model", "max_tokens", "output_config")}
             shown["redactions"] = redactions
+            # The digest a real call records in the ledger (explain.requested).
+            shown["request_sha256"] = request_sha256(request)
             shown["payload"] = payload
             print(json.dumps(shown, indent=2, ensure_ascii=False, default=str))
             print("dry run: nothing was sent", file=sys.stderr)

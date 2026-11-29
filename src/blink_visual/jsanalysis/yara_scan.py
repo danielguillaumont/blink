@@ -7,7 +7,6 @@ stored; nothing is executed.
 
 from __future__ import annotations
 
-import re
 from collections.abc import Sequence
 from dataclasses import dataclass, field
 from functools import lru_cache
@@ -19,7 +18,6 @@ from ..errors import ConfigError
 
 MAX_SCAN_BYTES = 5 * 1024 * 1024
 SEVERITIES = ("info", "low", "medium", "high", "critical")
-_OBFUSCATED = re.compile(r"(?:\b_0x[0-9a-fA-F]{4,})|(?:\\x[0-9a-fA-F]{2})|(?:\batob\s*\()")
 
 
 @dataclass(frozen=True)
@@ -43,11 +41,6 @@ def available() -> bool:
     except ImportError:
         return False
     return True
-
-
-def looks_obfuscated(text: str) -> bool:
-    """Cheap pre-check: is deobfuscating before matching likely to help?"""
-    return len(_OBFUSCATED.findall(text[:200_000])) >= 3
 
 
 def bundled_dir() -> Path:

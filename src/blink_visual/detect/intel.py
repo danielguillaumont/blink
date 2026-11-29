@@ -1,7 +1,7 @@
 """Threat intel findings and severity enrichment, from the local intel cache only.
 
 - ``provenance_mismatch``: the URL names a fingerprinted ``library@version`` but the content
-  matches no file published for it.
+  matches no file published for it (or is a file of a different release).
 - ``vulnerable_library``: the content is a published library version with OSV advisories.
 - ``new_domain`` / ``domain_changed``: a third-party script host or data destination was
   registered recently, or its registrar or nameservers changed since the baseline.
@@ -12,12 +12,13 @@ from __future__ import annotations
 
 import ipaddress
 from dataclasses import replace
+from posixpath import basename
 from typing import Any
-from urllib.parse import urlsplit, urlunsplit
+from urllib.parse import unquote, urlsplit
 
 from ..capture.models import ScriptRecord, Snapshot
 from ..findings import Finding
-from ..intel import hex_to_b64, intel_domain
+from ..intel import hex_to_b64, intel_domain, is_public_suffix, normalize_url
 from ..intel.context import IntelContext
 from ..intel.db import SEVERITY_ORDER
 from ..intel.libraries import Claim, claimed_library
@@ -67,15 +68,20 @@ class IntelDetector:
             found = provenance(intel, script)
             if found is not None:
                 findings += self._vulnerable(intel, script, found)
-                continue
             claim = claimed_library(script.url, intel.libraries)
             if claim is None or claim.version is None:
                 continue
+            if found is not None and found[:2] == (claim.library, claim.version):
+                continue  # the content is a file published for the version the URL names
             if not intel.db.has_version(claim.library, claim.version):
                 continue  # outside the fingerprinted window: no verdict
+            if found is None and not _published_name(intel, claim, script.url):
+                # A file name the release doesn't publish (a CDN's auto-minified copy, a
+                # renamed build): its content can't be compared, so no verdict.
+                continue
             if _pinned(ctx, script):
                 continue
-            findings.append(_mismatch(script, claim))
+            findings.append(_mismatch(script, claim, found))
         return findings
 
     def _vulnerable(
@@ -178,37 +184,60 @@ def _pinned(ctx: DetectionContext, script: ScriptRecord) -> bool:
     return bool(entry and entry.approved and entry.expected_hash == script.sha384)
 
 
-def _mismatch(script: ScriptRecord, claim: Claim) -> Finding:
+def _published_name(intel: IntelContext, claim: Claim, url: str) -> bool:
+    """Whether the claimed release publishes a file with this URL's name.
+
+    File-name claims (``jquery-3.7.1.min.js``) name a version, not a published path, so they
+    always pass; their findings are graded lower instead (``basis: filename``).
+    """
+    if claim.source != "path" or claim.version is None:
+        return True
+    try:
+        name = basename(unquote(urlsplit(url).path)).lower()
+    except ValueError:
+        return False
+    published = intel.db.file_names(claim.library, claim.version)
+    return any(basename(f).lower() == name for f in published)
+
+
+def _mismatch(
+    script: ScriptRecord, claim: Claim, found: tuple[str, str, str] | None = None
+) -> Finding:
+    """``basis`` is what the verdict rests on: ``content`` (the bytes are a different published
+    release), ``path`` (a CDN path names the release) or ``filename`` (only the file name does,
+    graded lower because self-hosted copies are often rebuilt under the upstream name)."""
+    basis = "content" if found is not None else claim.source
+    claimed = f"{claim.library}@{claim.version}"
+    if found is not None:
+        actual = f"{found[0]}@{found[1]}"
+        title = f"{script.url} claims to be {claimed} but its content is {actual}{found[2]}"
+    else:
+        title = (
+            f"{script.url} claims to be {claimed} but matches no file published for that version"
+        )
+    evidence: dict[str, Any] = {
+        "script": script.url,
+        "sha256": script.sha256,
+        "sha384": script.sha384,
+        "claimed": claimed,
+    }
+    if found is not None:
+        evidence["published_file"] = f"{found[0]}@{found[1]}{found[2]}"
     return Finding(
         detector="intel",
         change_type="provenance_mismatch",
         subject=script.key,
-        title=f"{script.url} claims to be {claim.library}@{claim.version} but matches no file "
-        "published for that version",
-        attributes={"library": claim.library, "version": claim.version or ""},
-        evidence={
-            "script": script.url,
-            "sha256": script.sha256,
-            "sha384": script.sha384,
-            "claimed": f"{claim.library}@{claim.version}",
-        },
+        title=title,
+        attributes={"library": claim.library, "version": claim.version or "", "basis": basis},
+        evidence=evidence,
     )
 
 
-def _clean(url: str) -> str | None:
-    try:
-        parts = urlsplit(url)
-        if not parts.hostname:
-            return None
-        netloc = parts.hostname + (f":{parts.port}" if parts.port else "")
-    except ValueError:
-        return None
-    return urlunsplit((parts.scheme.lower(), netloc, parts.path or "/", "", ""))
-
-
 def _suffixes(host: str) -> list[str]:
-    labels = host.split(".")
-    return [".".join(labels[i:]) for i in range(len(labels) - 1)]
+    """The host and its parent domains, without public suffixes (``co.uk``, ``com``)."""
+    labels = host.rstrip(".").split(".")
+    candidates = (".".join(labels[i:]) for i in range(len(labels) - 1))
+    return [c for c in candidates if not is_public_suffix(c)]
 
 
 def ioc_findings(intel: IntelContext, snapshot: Snapshot) -> list[Finding]:
@@ -226,7 +255,7 @@ def ioc_findings(intel: IntelContext, snapshot: Snapshot) -> list[Finding]:
     urls += [(f.action, "form") for f in snapshot.forms if f.action]
     urls += [(i.src, "iframe") for i in snapshot.iframes if i.src]
     for url, _role_name in urls:
-        clean = _clean(url)
+        clean = normalize_url(url)
         if clean is None:
             continue
         where.setdefault(("url", clean), set()).add(clean)

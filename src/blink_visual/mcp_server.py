@@ -1,6 +1,7 @@
 """``blink mcp``: a read-only Model Context Protocol server over a Blink project (``[mcp]``).
 
-The tools only read the project's store, inventory and ledger. None of them change state,
+The tools only read the project's store, inventory and ledger. The store is opened with
+SQLite's read-only mode and never created or migrated, so no tool changes state. None of them
 reach the network or return secrets: snapshots never hold cookie values or auth headers, and
 evidence blobs (screenshots, DOM, HAR) are referenced by digest, never returned.
 """
@@ -8,13 +9,17 @@ evidence blobs (screenshots, DOM, HAR) are referenced by digest, never returned.
 from __future__ import annotations
 
 import json
+from collections.abc import Iterator
+from contextlib import contextmanager
 from typing import Any
 
 from .errors import BlinkError, MissingExtraError
+from .explain import finding_prefix
 from .findings import Severity
 from .inventory import load_inventory
 from .project import Project
 from .serde import to_jsonable
+from .store import DB_FILENAME, Store
 
 MAX_LIMIT = 200
 INSTRUCTIONS = (
@@ -36,10 +41,23 @@ class ReadOnlyTools:
     def __init__(self, project: Project) -> None:
         self.project = project
 
+    @contextmanager
+    def _store(self) -> Iterator[Store | None]:
+        """The store, read-only; ``None`` when the project has none yet (never created)."""
+        if not (self.project.store_dir / DB_FILENAME).is_file():
+            yield None
+            return
+        store = Store.open_read_only(self.project.store_dir)
+        try:
+            yield store
+        finally:
+            store.close()
+
     def list_targets(self) -> list[dict[str, Any]]:
         """Configured targets with their profiles and current baselines."""
-        with self.project.open_store() as store:
-            baselines = {(b["target"], b["profile"]): b for b in store.baselines()}
+        with self._store() as store:
+            rows = store.baselines() if store else []
+            baselines = {(b["target"], b["profile"]): b for b in rows}
         return [
             {
                 "name": t.name,
@@ -60,12 +78,18 @@ class ReadOnlyTools:
     def latest_findings(
         self, target: str | None = None, min_severity: str = "low", limit: int = 50
     ) -> dict[str, Any]:
-        """Findings of the most recent run (optionally one target), most severe first."""
+        """Findings of the most recent run, most severe first. With ``target``, the most
+        recent run that scanned that target (a later run of another target doesn't hide it)."""
         minimum = int(Severity.parse(min_severity))
-        with self.project.open_store() as store:
+        with self._store() as store:
+            if store is None:
+                return {"run": None, "findings": []}
             run = store.db.query_one(
-                "SELECT id, started_at, finished_at, status FROM runs "
-                "ORDER BY started_at DESC, id DESC LIMIT 1"
+                "SELECT id, started_at, finished_at, status FROM runs r "
+                "WHERE ? IS NULL OR EXISTS (SELECT 1 FROM run_results rr "
+                "WHERE rr.run_id = r.id AND rr.target = ?) "
+                "ORDER BY started_at DESC, id DESC LIMIT 1",
+                (target, target),
             )
             if run is None:
                 return {"run": None, "findings": []}
@@ -86,13 +110,16 @@ class ReadOnlyTools:
 
     def get_finding(self, finding_id: str) -> dict[str, Any]:
         """One finding (by id or fingerprint) from its latest run: attributes, evidence, rule."""
-        if not finding_id or len(finding_id) < 8:
-            raise BlinkError("give at least 8 characters of a finding id")
-        with self.project.open_store() as store:
-            row = store.db.query_one(
-                "SELECT f.run_id, f.payload FROM findings f JOIN runs r ON r.id = f.run_id "
-                "WHERE f.fingerprint LIKE ? ORDER BY r.started_at DESC LIMIT 1",
-                (finding_id.lower() + "%",),
+        prefix = finding_prefix(finding_id)  # hex only: no LIKE wildcards
+        with self._store() as store:
+            row = (
+                store.db.query_one(
+                    "SELECT f.run_id, f.payload FROM findings f JOIN runs r ON r.id = f.run_id "
+                    "WHERE f.fingerprint LIKE ? ORDER BY r.started_at DESC LIMIT 1",
+                    (prefix + "%",),
+                )
+                if store
+                else None
             )
         if row is None:
             raise BlinkError(f"no finding '{finding_id}'")
@@ -104,9 +131,9 @@ class ReadOnlyTools:
         """Canary data-flow tracing from the latest snapshot: field reads, sends, matches."""
         config = self.project.resolve_target(target)
         profile = profile or config.profiles[0]
-        with self.project.open_store() as store:
-            ids = store.snapshot_ids(config.name, profile)
-            if not ids:
+        with self._store() as store:
+            ids = store.snapshot_ids(config.name, profile) if store else []
+            if store is None or not ids:
                 return {"target": config.name, "profile": profile, "snapshot_id": None}
             snapshot = store.load_snapshot(ids[-1])
         return {
@@ -129,7 +156,9 @@ class ReadOnlyTools:
 
     def ledger_status(self) -> dict[str, Any]:
         """Verify the tamper-evident ledger: hash chain and signed head."""
-        with self.project.open_store() as store:
+        with self._store() as store:
+            if store is None:
+                return {"ok": True, "records": 0, "problems": [], "note": "no store yet"}
             return store.ledger.verify().to_dict()
 
     def search_scripts(self, query: str, limit: int = 50) -> list[dict[str, Any]]:
@@ -139,7 +168,9 @@ class ReadOnlyTools:
         if len(needle) < 3:
             raise BlinkError("search for at least 3 characters")
         out: list[dict[str, Any]] = []
-        with self.project.open_store() as store:
+        with self._store() as store:
+            if store is None:
+                return out
             for target in self.project.config.targets:
                 for profile in target.profiles:
                     ids = store.snapshot_ids(target.name, profile)

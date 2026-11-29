@@ -423,16 +423,24 @@ class CollectConfig(_Model):
     public_url: str | None = None
     """The collector's public base URL (behind TLS), used by ``blink collect snippet``."""
     allowed_origins: list[str] = Field(default_factory=list, max_length=50)
-    """Page origins accepted besides each target's own origin (e.g. a ``www.`` variant)."""
+    """Page origins accepted besides each target's own origin (e.g. a ``www.`` variant).
+    Normalized like reported pages: lowercase host, no default port."""
     rate_per_ip: float = Field(default=60, gt=0, le=10_000)
-    """Reports per minute per client IP."""
+    """Report entries per minute per client (IPv4 address or IPv6 /64). A request costs one
+    token per entry it carries (at least one)."""
     burst_per_ip: int = Field(default=30, ge=1, le=10_000)
     rate_per_target: float = Field(default=1200, gt=0, le=1_000_000)
+    """Report entries per minute per target, charged only for requests that parse."""
     burst_per_target: int = Field(default=300, ge=1, le=100_000)
     max_unique_per_target: int = Field(default=5000, ge=10, le=1_000_000)
-    """Storage quota: distinct report tuples kept per target; new ones beyond it are dropped."""
+    """Storage quota: distinct report tuples kept per target in the window. Past it, only
+    reports from a never-seen origin are kept, in a reserve of 10% (at least 10) more rows."""
     window_days: int = Field(default=7, ge=1, le=90)
-    """How far back ``blink scan`` and the report look at collected reports."""
+    """How far back ``blink scan`` and the report look; older roll-ups are pruned."""
+    trusted_proxies: list[str] = Field(
+        default_factory=lambda: ["127.0.0.1"], max_length=20, validate_default=True
+    )
+    """Peers (IP addresses or networks) whose ``X-Forwarded-For`` gives the client IP."""
 
     @field_validator("public_url")
     @classmethod
@@ -442,11 +450,21 @@ class CollectConfig(_Model):
     @field_validator("allowed_origins")
     @classmethod
     def _origins(cls, value: list[str]) -> list[str]:
+        from .rum import origin
+
+        return [origin(validate_url(item)) for item in value]
+
+    @field_validator("trusted_proxies")
+    @classmethod
+    def _proxies(cls, value: list[str]) -> list[str]:
+        import ipaddress
+
         out = []
         for item in value:
-            url = validate_url(item)
-            parts = urlsplit(url)
-            out.append(f"{parts.scheme}://{parts.netloc}")
+            try:
+                out.append(str(ipaddress.ip_network(item.strip(), strict=False)))
+            except ValueError:
+                raise ValueError(f"{item!r} is not an IP address or network") from None
         return out
 
 

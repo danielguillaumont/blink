@@ -147,7 +147,7 @@ def test_a_journey_hands_the_lab_its_run_canary(state):
         "pan=abc",
         "pan={pan}&next=https://evil.example/",
         "pan={pan}&next=//evil.example/",
-        "pan={pan}&next=/\evil.example",
+        "pan={pan}&next=/%5Cevil.example",  # a backslash, as browsers treat it like /
     ],
 )
 def test_the_run_canary_endpoint_rejects_anything_else(shop, state, query):

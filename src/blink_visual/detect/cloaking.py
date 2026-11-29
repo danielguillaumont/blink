@@ -3,10 +3,14 @@
 The per-profile detectors compare each profile with its *own* baseline, so a skimmer that has
 been served only to iPhones since before the baseline is invisible to them. This detector
 compares the profiles of one target *with each other*: a script, destination, form or iframe
-present for some profiles but not others becomes ``cloaking.divergence``.
+present for some profiles but not others becomes ``cloaking.divergence``. So does a script URL
+that several profiles load but whose **content** differs between them (kind
+``script_content``): server-side cloaking serves the skimmer and the clean file at one URL.
 
-Scripts approved in the inventory and items matching ``cloaking.ignore`` don't count, because
-some sites legitimately serve device-specific code.
+Scripts approved in the inventory and items matching ``cloaking.ignore`` don't count for
+presence, because some sites legitimately serve device-specific code. For content, only
+approved scripts with a pinned hash are skipped (the inventory check verifies each profile's
+copy against the pin); an approved ``dynamic`` script still diverges, at a lower severity.
 """
 
 from __future__ import annotations
@@ -30,6 +34,7 @@ KIND_LABEL = {
     "destination": "network destination",
     "form": "form",
     "iframe": "iframe",
+    "script_content": "different script content",
 }
 
 
@@ -59,6 +64,69 @@ def _items(snapshot: Snapshot, inventory: Inventory | None) -> dict[tuple[str, s
         if iframe.src:
             items[("iframe", strip_query(iframe.src))] = iframe.frame_url
     return items
+
+
+def _content_findings(
+    target: TargetConfig,
+    snapshots: Mapping[str, Snapshot],
+    order: list[str],
+    inventory: Inventory | None,
+    ignore: list[re.Pattern[str]],
+) -> list[Finding]:
+    """The same external script (URL without query) with different content across profiles."""
+    hashes: dict[str, dict[str, str]] = {}
+    dynamic: dict[str, bool] = {}
+    for name in order:
+        for script in snapshots[name].scripts:
+            if script.inline or not script.url or not script.sha384:
+                continue
+            key = strip_query(script.url)
+            entry = inventory.match(script) if inventory is not None else None
+            if entry is not None and entry.approved and entry.pinned:
+                continue
+            hashes.setdefault(key, {}).setdefault(name, script.sha384)
+            approved = entry is not None and entry.approved
+            dynamic[key] = dynamic.get(key, True) and approved
+    findings = []
+    for key, per_profile in sorted(hashes.items()):
+        groups: dict[str, list[str]] = {}
+        for name in order:
+            if name in per_profile:
+                groups.setdefault(per_profile[name], []).append(name)
+        if len(groups) < 2 or any(r.search(key) for r in ignore):
+            continue
+        variants = sorted(groups.values(), key=lambda g: (-len(g), order.index(g[0])))
+        majority, minority = variants[0], [p for g in variants[1:] for p in g]
+        findings.append(
+            Finding(
+                detector=NAME,
+                change_type="divergence",
+                subject=f"script_content:{key}",
+                title=(
+                    f"Cloaking: {', '.join(minority)} received different content for {key[:120]}"
+                ),
+                target=target.name,
+                profile=minority[0],
+                attributes={
+                    "kind": "script_content",
+                    "variants": len(groups),
+                    "approved_dynamic": dynamic.get(key, False),
+                    # Every profile got its own copy: more like per-request content (a nonce or
+                    # a timestamp in the file) than like cloaking, which serves two versions.
+                    "all_distinct": len(per_profile) > 2 and len(groups) == len(per_profile),
+                },
+                evidence={
+                    "kind": "script_content",
+                    "key": key,
+                    "variants": [{"sha384": per_profile[g[0]], "profiles": g} for g in variants],
+                    "present_in": minority,
+                    "absent_in": majority,
+                    "user_agents": {p: snapshots[p].user_agent for p in order},
+                    "snapshots": {p: snapshots[p].id for p in order},
+                },
+            )
+        )
+    return findings
 
 
 def divergence_findings(
@@ -108,4 +176,5 @@ def divergence_findings(
                 },
             )
         )
+    findings.extend(_content_findings(target, snapshots, order, inventory, ignore))
     return findings

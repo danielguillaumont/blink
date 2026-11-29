@@ -166,11 +166,11 @@ LIBS = ["jquery", "jquery-ui", "jquery-migrate", "react-dom", "react", "@popperj
         ("https://cdn.jsdelivr.net/npm/jquery@3.7.1/dist/jquery.min.js", Claim("jquery", "3.7.1")),
         ("https://unpkg.com/react-dom@18.3.1/umd/react-dom.production.min.js", Claim("react-dom", "18.3.1")),  # noqa: E501
         ("https://cdnjs.cloudflare.com/ajax/libs/jquery/3.4.1/jquery.min.js", Claim("jquery", "3.4.1")),  # noqa: E501
-        ("https://code.jquery.com/jquery-3.7.1.min.js", Claim("jquery", "3.7.1")),
-        ("https://code.jquery.com/jquery-3.7.1.slim.min.js", Claim("jquery", "3.7.1")),
-        ("https://code.jquery.com/ui/1.13.2/jquery-ui.min.js", Claim("jquery-ui", None)),
-        ("https://shop.example/js/jquery-migrate-3.4.1.min.js", Claim("jquery-migrate", "3.4.1")),
-        ("https://shop.example/static/jquery.min.js?v=2", Claim("jquery", None)),
+        ("https://code.jquery.com/jquery-3.7.1.min.js", Claim("jquery", "3.7.1", "filename")),
+        ("https://code.jquery.com/jquery-3.7.1.slim.min.js", Claim("jquery", "3.7.1", "filename")),
+        ("https://code.jquery.com/ui/1.13.2/jquery-ui.min.js", Claim("jquery-ui", None, "filename")),  # noqa: E501
+        ("https://shop.example/js/jquery-migrate-3.4.1.min.js", Claim("jquery-migrate", "3.4.1", "filename")),  # noqa: E501
+        ("https://shop.example/static/jquery.min.js?v=2", Claim("jquery", None, "filename")),
         ("https://cdn.jsdelivr.net/npm/@popperjs/core@2.11.8/dist/umd/popper.min.js", Claim("@popperjs/core", "2.11.8")),  # noqa: E501
         ("https://shop.example/static/app.js", None),
         ("https://shop.example/jquery-plugins/carousel.js", None),
@@ -232,8 +232,9 @@ def test_provenance_of_the_real_published_jquery(intel):
     )
     (mismatch,) = found
     assert mismatch.change_type == "provenance_mismatch"
-    assert mismatch.attributes == {"library": "jquery", "version": "3.7.1"}
-    assert RuleEngine().grade(mismatch).severity == Severity.HIGH
+    assert mismatch.attributes == {"library": "jquery", "version": "3.7.1", "basis": "filename"}
+    # Only the file name names the version: graded below the paging gate.
+    assert RuleEngine().grade(mismatch).severity == Severity.MEDIUM
 
 
 def _detection(intel: IntelContext, current, baseline=None, inventory=None) -> DetectionContext:
@@ -269,6 +270,54 @@ def test_mismatch_needs_a_fingerprinted_version_and_respects_pinned_approvals(in
     current = snapshot(scripts=(patched,))
     assert IntelDetector().detect(_detection(ctx, current, inventory=inventory)) == []
     assert len(IntelDetector().detect(_detection(ctx, current))) == 1
+
+
+def _b64(seed: bytes) -> str:
+    return base64.b64encode(hashlib.sha256(seed).digest()).decode()
+
+
+def test_mismatch_basis_downgrades_and_unpublished_file_names(intel):
+    new_min, new_full, old_min = _b64(b"3.7.1 min"), _b64(b"3.7.1 full"), _b64(b"3.4.1 min")
+    intel.add_version(
+        "jquery", "3.7.1", [("/dist/jquery.min.js", new_min), ("/dist/jquery.js", new_full)]
+    )
+    intel.add_version("jquery", "3.4.1", [("/dist/jquery.min.js", old_min)])
+    ctx, engine = _ctx(intel), RuleEngine()
+    odd = "cd" * 32
+
+    def detect(url: str, sha256: str) -> list[Finding]:
+        record = script(url, "sha384-X", sha256=sha256)
+        return [
+            f
+            for f in IntelDetector().detect(_detection(ctx, snapshot(scripts=(record,))))
+            if f.change_type == "provenance_mismatch"
+        ]
+
+    jsdelivr = "https://cdn.jsdelivr.net/npm/jquery@3.7.1/dist/"
+    # A CDN path naming the release, content matching nothing it published: high.
+    (tampered,) = detect(jsdelivr + "jquery.min.js", odd)
+    assert tampered.attributes["basis"] == "path"
+    assert engine.grade(tampered).severity == Severity.HIGH
+    # The bytes of an older release served under the 3.7.1 URL: a downgrade, high.
+    (downgrade,) = detect(jsdelivr + "jquery.min.js", _hex(old_min))
+    assert downgrade.attributes["basis"] == "content"
+    assert downgrade.evidence["published_file"] == "jquery@3.4.1/dist/jquery.min.js"
+    assert "its content is jquery@3.4.1" in downgrade.title
+    assert engine.grade(downgrade).severity == Severity.HIGH
+    # The genuine file: nothing.
+    assert detect(jsdelivr + "jquery.min.js", _hex(new_min)) == []
+    # A file name the release doesn't publish (jsDelivr's auto-minified copies, cdnjs builds):
+    # its content can't be compared, so no verdict rather than a false one.
+    assert detect(jsdelivr + "jquery.slim.min.js", odd) == []
+    assert detect("https://cdnjs.cloudflare.com/ajax/libs/jquery/3.7.1/jquery.min.js", odd)
+    # Only the file name names the version (a self-hosted copy): medium, below the gate.
+    (named,) = detect("https://shop.example/js/jquery-3.7.1.min.js", odd)
+    assert named.attributes["basis"] == "filename"
+    assert engine.grade(named).severity == Severity.MEDIUM
+    # ... unless the content is positively another release.
+    (renamed,) = detect("https://shop.example/js/jquery-3.7.1.min.js", _hex(old_min))
+    assert renamed.attributes["basis"] == "content"
+    assert engine.grade(renamed).severity == Severity.HIGH
 
 
 # -- vulnerabilities (recorded OSV responses) ---------------------------------------------------
@@ -316,9 +365,21 @@ def test_osv_failures_are_reported(intel):
     intel.add_version("jquery", "3.4.1", [])
     errors: list[str] = []
     fetcher = FakeFetcher({f"{OSV}/vulns/GHSA-jpcq-cgw6-v4j6": IntelFetchError("timeout")})
-    assert update_vulns(intel, fetcher, OSV, 7, errors, now=NOW) == (1, 1)
+    # One advisory couldn't be fetched: the version is not marked checked, so the advisory
+    # isn't silently missing until refresh_days have passed.
+    assert update_vulns(intel, fetcher, OSV, 7, errors, now=NOW) == (0, 1)
     assert errors == ["osv: GHSA-jpcq-cgw6-v4j6: timeout"]
-    assert [v.osv_id for v in intel.vulns_for("jquery", "3.4.1")] == ["GHSA-gxr4-xjj5-5px2"]
+    assert intel.vuln_checked_at("jquery", "3.4.1") is None
+    # The next update, well inside refresh_days, retries and completes the version.
+    errors = []
+    later = NOW + timedelta(hours=1)
+    assert update_vulns(intel, FakeFetcher(), OSV, 7, errors, now=later) == (1, 1)
+    assert errors == []
+    assert [v.osv_id for v in intel.vulns_for("jquery", "3.4.1")] == [
+        "GHSA-gxr4-xjj5-5px2",
+        "GHSA-jpcq-cgw6-v4j6",
+    ]
+    assert intel.vuln_checked_at("jquery", "3.4.1") is not None
 
     class Down(FakeFetcher):
         def post_json(self, url: str, payload: Any) -> Any:
@@ -489,6 +550,21 @@ def test_classify_indicators():
     assert classify("") is None
 
 
+def test_classify_normalizes_urls_and_rejects_unusable_indicators():
+    # Trailing dots, default ports and IPv6 hosts normalize the way scanned URLs do.
+    assert classify("https://EVIL.example.:443/s.js?x=1") == ("url", "https://evil.example/s.js")
+    assert classify("http://[2001:db8::1]:8080/a") == ("url", "http://[2001:db8::1]:8080/a")
+    # An invalid port is one skipped entry, not a crash of the whole import.
+    assert classify("http://evil.example:99999/x") is None
+    result = parse_iocs(b"http://evil.example:99999/x\nevil.example\n", source="f")
+    assert [(i.kind, i.value) for i in result.iocs] == [("domain", "evil.example")]
+    assert result.skipped == 1
+    # A public suffix would match every site under it.
+    for suffix in ("co.uk", "com.au", "*.co.uk", "co.uk."):
+        assert classify(suffix) is None, suffix
+    assert classify("shop.co.uk") == ("domain", "shop.co.uk")
+
+
 def test_parse_text_csv_and_misp():
     text = b"# skimmer domains\nevil.example\nhxxps://cdn.evil[.]example/s.js  # loader\n\n???\n"
     result = parse_iocs(text, source="feed")
@@ -585,6 +661,7 @@ def test_ioc_matches(intel):
         f"sha256:{sha256}",
         "url:https://cdn.other.example/s.js",
     ]
+    assert "domain:unrelated.example" not in {f.subject for f in found}
     assert all(RuleEngine().grade(f).severity == Severity.CRITICAL for f in found)
     by_subject = {f.subject: f for f in found}
     assert by_subject["domain:evil.example"].evidence["seen_in"] == [
@@ -593,6 +670,34 @@ def test_ioc_matches(intel):
     assert by_subject[f"sha256:{sha256}"].evidence["descriptions"] == ["loader"]
     assert intel.clear_iocs("misp") == 1
     assert len(intel.iocs()) == 4 and len(intel.iocs("domain")) == 2
+
+
+def test_ioc_matches_survive_host_spelling_tricks(intel):
+    intel.add_iocs(
+        [
+            Ioc("domain", "evil.example", "feed", ""),
+            Ioc("url", "https://cdn.other.example/s.js", "feed", ""),
+            Ioc("ip", "2001:db8::7", "feed", ""),
+            Ioc("domain", "example", "old-import", ""),  # a bare label never matches
+            Ioc("domain", "co.uk", "old-import", ""),  # nor does a public suffix
+        ]
+    )
+    current = snapshot(
+        scripts=(script("https://CDN.other.example.:443/s.js", "sha384-O"),),
+        requests=(
+            RequestRecord("https://collect.evil.example./c", "POST", "fetch"),
+            RequestRecord("http://[2001:db8::7]:8080/p.gif", "GET", "image"),
+            RequestRecord("https://shop.co.uk/x", "GET", "fetch"),
+            RequestRecord("https://notevil.example/x", "GET", "fetch"),
+        ),
+    )
+    found = {f.subject: f for f in ioc_findings(_ctx(intel), current)}
+    assert sorted(found) == [
+        "domain:evil.example",
+        "ip:2001:db8::7",
+        "url:https://cdn.other.example/s.js",
+    ]
+    assert found["domain:evil.example"].evidence["seen_in"] == ["https://collect.evil.example/c"]
 
 
 # -- offline, fetching and the CLI ----------------------------------------------------------------

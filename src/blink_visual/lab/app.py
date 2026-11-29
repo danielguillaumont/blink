@@ -427,7 +427,7 @@ def build_shop(state: LabState) -> FastAPI:
         return {"scenario": state.scenario, "scenarios": list(SCENARIOS)}
 
     @app.get("/__lab/canary")
-    def run_canary(pan: str, next: str = "/checkout") -> Response:  # noqa: A002 - query name
+    def run_canary(pan: str, next: str = "/checkout") -> Response:
         # A journey hands the lab its run's canary: `goto: /__lab/canary?pan={{canary.pan}}`.
         # Only Luhn-valid 411111 test numbers are accepted, and only relative redirects. The
         # browser gets a random run token; the CDN's canary fixtures send this run's number as

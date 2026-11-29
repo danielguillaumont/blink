@@ -319,14 +319,21 @@ def test_collector_accepts_and_rolls_up(collector):
     assert _post(client, _fixture("legacy.csp-report.json"), LEGACY).status_code == 204
 
 
+def _dropped(client, store) -> dict[str, int]:
+    client.app.state.flush()
+    return dropped(store, "checkout", days=1)
+
+
 def test_collector_rejections(collector):
     client, store, _ = collector
     assert _post(client, _violation("https://e.example/"), target="nope").status_code == 404
-    assert _post(client, b"[]", "text/html").status_code == 415
+    response = _post(client, b"[]", "text/x-evil-marker")
+    assert response.status_code == 415
+    assert "evil-marker" not in response.text  # not even the content type is echoed
     response = _post(client, b"{oops")
     assert response.status_code == 400
     assert "oops" not in response.text  # nothing from the request is reflected
-    assert dropped(store, "checkout", days=1) == {"invalid": 2}
+    assert _dropped(client, store) == {"invalid": 2}
 
 
 def test_collector_size_cap(collector):
@@ -342,7 +349,7 @@ def test_collector_size_cap(collector):
         "/r/checkout", content=chunks(), headers={"content-type": REPORTS}
     )  # streamed, no Content-Length
     assert response.status_code == 413
-    assert dropped(store, "checkout", days=1)["too_large"] == 2
+    assert _dropped(client, store)["too_large"] == 2
 
 
 def test_collector_rate_limits_per_ip_and_target(collector):
@@ -351,7 +358,7 @@ def test_collector_rate_limits_per_ip_and_target(collector):
     assert [_post(client, body).status_code for _ in range(6)] == [204] * 5 + [429]
     clock.now += 10  # the IP bucket (60/min) refills; the target bucket (8 burst) barely does
     assert [_post(client, body).status_code for _ in range(4)] == [204] * 3 + [429]
-    assert dropped(store, "checkout", days=1) == {"rate_ip": 1, "rate_target": 1}
+    assert _dropped(client, store) == {"rate_ip": 1, "rate_target": 1}
 
 
 def test_collector_origin_allowlist_and_quota(collector):
@@ -361,19 +368,19 @@ def test_collector_origin_allowlist_and_quota(collector):
     www = _violation("https://b.example/", document="https://www.shop.example/checkout")
     assert _post(client, www).status_code == 204
     assert [r["blocked"] for r in recent(store, "checkout", days=1)] == ["https://b.example/"]
-    assert dropped(store, "checkout", days=1) == {"origin": 1}
+    assert _dropped(client, store) == {"origin": 1}
     stored, over = record_reports(
         store,
         "checkout",
         [
             RumReport(
-                "csp-violation", "https://shop.example/checkout", "img-src", f"https://{i}.x/"
+                "csp-violation", "https://shop.example/checkout", "img-src", f"https://x.y/{i}"
             )
             for i in range(20)
         ],
         max_unique=10,
     )
-    assert (stored, over) == (9, 11)
+    assert (stored, over) == (9, 11)  # past the quota, only never-seen origins are kept
     assert len(recent(store, "checkout", days=1)) == 10
     assert dropped(store, "checkout", days=1)["quota"] == 11
 
@@ -506,3 +513,405 @@ def test_collect_config_validation(tmp_path):
     ]
     with pytest.raises(ValidationError):
         CollectConfig(rate_per_ip=0)
+
+
+# -- review fixes (Phase 23): quota, retention, rate limits, client keys, findings caps ----------
+
+
+def _app(tmp_path, collect=None, *, url="https://shop.example/checkout", peer="testclient"):
+    tmp_path.mkdir(parents=True, exist_ok=True)
+    config = {"targets": [{"name": "checkout", "url": url}], "collect": collect or {}}
+    (tmp_path / "blink.yaml").write_text(yaml.safe_dump(config), "utf-8")
+    project = Project.load(tmp_path / "blink.yaml")
+    store = project.open_store()
+    clock = Clock()
+    app = create_collector_app(project, store, clock=clock)
+    return TestClient(app, client=(peer, 50000)), store, clock
+
+
+def _many(n: int, *, document: str = "https://shop.example/checkout") -> bytes:
+    return json.dumps(
+        [
+            {
+                "type": "csp-violation",
+                "body": {
+                    "documentURL": document,
+                    "effectiveDirective": "img-src",
+                    "blockedURL": f"https://p.example/{i}",
+                },
+            }
+            for i in range(n)
+        ]
+    ).encode()
+
+
+def test_clean_document_rolls_up_ids():
+    from blink_visual.rum import clean_document
+
+    order = "https://shop.example/checkout/order-received/12345/"
+    assert clean_document(order + "?key=wc_order_abc") == (
+        "https://shop.example/checkout/order-received/{id}/"
+    )
+    uuid = "https://shop.example/pay/0b6f2a3c-1d2e-4f50-8a9b-0c1d2e3f4a5b/confirm"
+    assert clean_document(uuid) == "https://shop.example/pay/{id}/confirm"
+    assert clean_document("https://shop.example/s/deadbeefdeadbeef00/x") == (
+        "https://shop.example/s/{id}/x"
+    )
+    token = "https://shop.example/t/Ab3dEfGhIjKlMnOpQrStUvWx9z"
+    assert clean_document(token) == "https://shop.example/t/{id}"
+    assert clean_document("https://shop.example/v2/checkout") == "https://shop.example/v2/checkout"
+    deep = clean_document("https://shop.example/" + "/".join("abcdefghijkl"))
+    assert deep == "https://shop.example/a/b/c/d/e/f/g/h"
+    (report,), _ = parse_reports(REPORTS, _violation("https://e.example/", document=order))
+    assert report.document == "https://shop.example/checkout/order-received/{id}/"
+
+
+def test_unknown_directives_are_ignored():
+    body = json.dumps(
+        [
+            {
+                "type": "csp-violation",
+                "body": {
+                    "documentURL": "https://shop.example/checkout",
+                    "effectiveDirective": directive,
+                    "blockedURL": "https://e.example/",
+                },
+            }
+            for directive in ("zz-src", "connect-src", "frame-ancestors", "made-up")
+        ]
+    ).encode()
+    reports, ignored = parse_reports(REPORTS, body)
+    assert [r.directive for r in reports] == ["connect-src", "frame-ancestors"]
+    assert ignored == 2
+
+
+def test_origin_normalization():
+    from blink_visual.config import CollectConfig
+    from blink_visual.rum import origin
+
+    assert origin("HTTPS://Shop.Example:443/checkout") == "https://shop.example"
+    assert origin("http://shop.example:8080/x") == "http://shop.example:8080"
+    assert origin("https://[::1]:443/") == "https://[::1]"
+    assert origin("chrome-extension://abc/") == ""
+    assert origin("https://a.example:99999/") == ""
+    allowed = CollectConfig(allowed_origins=["HTTPS://WWW.Shop.Example:443/x"]).allowed_origins
+    assert allowed == ["https://www.shop.example"]
+
+
+def test_collector_normalizes_the_target_origin(tmp_path):
+    client, store, _ = _app(tmp_path, url="https://Shop.Example:443/checkout")
+    with store:
+        assert _post(client, _violation("https://e.example/")).status_code == 204
+        assert len(recent(store, "checkout", days=1)) == 1
+        assert _dropped(client, store) == {}
+
+
+def _age(store, days: int) -> None:
+    from datetime import UTC, datetime, timedelta
+
+    old = (datetime.now(UTC) - timedelta(days=days)).isoformat(timespec="seconds")
+    with store.db.transaction() as conn:
+        conn.execute("UPDATE rum_reports SET last_seen = ?", (old.replace("+00:00", "Z"),))
+
+
+def _img(i: int, host: str = "x.y") -> RumReport:
+    return RumReport("csp-violation", PAGE, "img-src", f"https://{host}/{i}")
+
+
+def test_quota_counts_the_window_and_old_rows_are_pruned(tmp_path):
+    from blink_visual.rum.store import PRUNE_BATCH, prune
+    from blink_visual.store import Store
+
+    with Store(tmp_path / ".blink") as store:
+        first = record_reports(store, "checkout", [_img(i) for i in range(10)], max_unique=10)
+        assert first == (10, 0)
+        assert record_reports(store, "checkout", [_img(99)], max_unique=10) == (0, 1)
+        _age(store, 8)  # older than window_days=7
+        stored, over = record_reports(
+            store, "checkout", [_img(i) for i in range(100, 105)], max_unique=10, window_days=7
+        )
+        assert (stored, over) == (5, 0)
+        assert store.db.query_one("SELECT COUNT(*) AS n FROM rum_reports")["n"] == 5
+        # A pruned (or merely stale) key starts over as a new tuple.
+        assert record_reports(store, "checkout", [_img(0)], max_unique=10) == (1, 0)
+        (row,) = [r for r in recent(store, "checkout", days=1) if r["blocked"].endswith("/0")]
+        assert row["count"] == 1
+        # Pruning is bounded per call.
+        many = [_img(i, "z.y") for i in range(600)]
+        assert record_reports(store, "checkout", many, max_unique=1000) == (600, 0)
+        _age(store, 30)
+        assert prune(store, "checkout", days=7) == PRUNE_BATCH
+        assert prune(store, "checkout", days=7) == 606 - PRUNE_BATCH
+
+
+def test_stale_rows_restart_their_count(tmp_path):
+    from blink_visual.store import Store
+
+    with Store(tmp_path / ".blink") as store:
+        record_reports(store, "checkout", [_img(1)] * 3, max_unique=10)
+        _age(store, 3)
+        record_reports(store, "checkout", [_img(1)], max_unique=10, window_days=2)
+        (row,) = recent(store, "checkout", days=1)
+        assert row["count"] == 1
+
+
+def test_quota_reserve_keeps_never_seen_origins(tmp_path):
+    from blink_visual.rum.store import reserve_for
+    from blink_visual.store import Store
+
+    assert reserve_for(10) == 10
+    assert reserve_for(5000) == 500
+    with Store(tmp_path / ".blink") as store:
+        # Path variety fills the quota...
+        paths = [_img(i) for i in range(30)]
+        assert record_reports(store, "checkout", paths, max_unique=10) == (10, 20)
+        # ...but a skimmer's new origin is still stored, from the reserve,
+        skimmer = RumReport("csp-violation", PAGE, "connect-src", "https://evil.example/c")
+        assert record_reports(store, "checkout", [skimmer], max_unique=10) == (1, 0)
+        # once per (kind, directive, origin),
+        again = RumReport("csp-violation", PAGE, "connect-src", "https://evil.example/d")
+        assert record_reports(store, "checkout", [again], max_unique=10) == (0, 1)
+        # and the reserve is a hard cap.
+        hosts = [_img(0, f"h{i}.example") for i in range(20)]
+        assert record_reports(store, "checkout", hosts, max_unique=10) == (9, 11)
+        assert len(recent(store, "checkout", days=1)) == 20
+
+
+def test_quota_drops_become_a_finding(tmp_path):
+    from blink_visual.config import TargetConfig
+    from blink_visual.rum.store import count_dropped
+    from blink_visual.store import Store
+
+    target = TargetConfig(name="checkout", url=PAGE)
+    with Store(tmp_path / ".blink") as store:
+        count_dropped(store, "checkout", "quota", 7)
+        count_dropped(store, "checkout", "rate_ip", 3)
+        (finding,) = RuleEngine().grade_all(rum_findings(store, target, [], days=7))
+        assert finding.change_type == "reports_dropped"
+        assert finding.subject == "dropped:quota"
+        assert finding.severity == Severity.MEDIUM
+        assert finding.evidence["by_reason"] == {"quota": 7, "rate_ip": 3}
+        count_dropped(store, "checkout", "rate_target", 2)
+        subjects = {f.subject for f in rum_findings(store, target, [], days=7)}
+        assert subjects == {"dropped:quota", "dropped:rate_target"}
+
+
+def test_token_bucket_debt_is_bounded():
+    clock = Clock()
+    bucket = TokenBucket(60, 5, clock=clock)
+    assert bucket.allow("a", cost=100)  # allowed once, debt capped at -burst
+    assert not bucket.allow("a")
+    clock.now = 5.0  # +5 tokens: back to 0, still short of one
+    assert not bucket.allow("a")
+    clock.now = 6.0
+    assert bucket.allow("a")
+    bucket.charge("b", 3)
+    assert [bucket.allow("b") for _ in range(3)] == [True, True, False]
+    deep = TokenBucket(60, 5, clock=clock, max_debt=100)
+    assert deep.allow("c", cost=100)  # 5 - 100 = -95: every token is paid for
+    clock.now += 95
+    assert not deep.allow("c")
+    clock.now += 1
+    assert deep.allow("c")
+
+
+def test_rate_limits_charge_per_report(tmp_path):
+    collect = {"burst_per_ip": 5, "burst_per_target": 1000, "rate_per_target": 60_000}
+    client, store, clock = _app(tmp_path, collect)
+    with store:
+        assert _post(client, _many(20)).status_code == 204  # 20 reports: 5 - 20 = -15 tokens
+        assert _post(client, _many(1)).status_code == 429
+        clock.now += 15  # one token per second: back to 0, still short of one
+        assert _post(client, _many(1)).status_code == 429
+        clock.now += 1
+        assert _post(client, _many(1)).status_code == 204
+        assert _post(client, _many(1)).status_code == 429
+
+
+def test_target_bucket_charged_per_report_and_only_for_parsed_requests(tmp_path):
+    collect = {"burst_per_ip": 1000, "burst_per_target": 10, "rate_per_target": 0.01}
+    client, store, _ = _app(tmp_path, collect)
+    with store:
+        for _ in range(30):  # junk doesn't drain the target's budget
+            assert _post(client, b"[]", "text/plain").status_code == 415
+            assert _post(client, b"{nope").status_code == 400
+        assert _post(client, _many(10)).status_code == 204
+        assert _post(client, _many(1)).status_code == 429
+        assert _dropped(client, store) == {"invalid": 60, "rate_target": 1}
+
+
+def test_client_key_groups_ipv6_by_64():
+    from blink_visual.rum.collector import client_key
+
+    assert client_key("203.0.113.7") == "203.0.113.7"
+    assert client_key("2001:db8:1:2:aaaa::1") == "2001:db8:1:2::/64"
+    assert client_key("2001:db8:1:2:ffff::9") == "2001:db8:1:2::/64"
+    assert client_key("::ffff:203.0.113.7") == "203.0.113.7"
+    assert client_key("testclient") == "testclient"
+
+
+def test_ipv6_clients_share_a_bucket_per_64(tmp_path):
+    collect = {"burst_per_ip": 2, "burst_per_target": 1000, "rate_per_target": 60_000}
+    client, store, _ = _app(tmp_path, collect, peer="2001:db8::1")
+    with store:
+        assert [_post(client, _many(1)).status_code for _ in range(2)] == [204, 204]
+        same_64 = TestClient(client.app, client=("2001:db8::ffff", 1))
+        assert _post(same_64, _many(1)).status_code == 429
+        other_64 = TestClient(client.app, client=("2001:db8:0:1::1", 1))
+        assert _post(other_64, _many(1)).status_code == 204
+
+
+def test_forwarded_for_only_from_trusted_proxies(tmp_path):
+    import ipaddress
+
+    from blink_visual.rum.collector import client_address
+
+    trusted = [ipaddress.ip_network("127.0.0.1/32")]
+    assert client_address("127.0.0.1", "198.51.100.1", trusted) == "198.51.100.1"
+    assert client_address("127.0.0.1", "6.6.6.6, 198.51.100.1", trusted) == "198.51.100.1"
+    assert client_address("127.0.0.1", "198.51.100.1, 127.0.0.1", trusted) == "198.51.100.1"
+    assert client_address("203.0.113.9", "198.51.100.1", trusted) == "203.0.113.9"
+    assert client_address("127.0.0.1", None, trusted) == "127.0.0.1"
+
+    collect = {"burst_per_ip": 1, "burst_per_target": 1000, "rate_per_target": 60_000}
+    proxy, store, _ = _app(tmp_path, collect, peer="127.0.0.1")
+    with store:
+        # Behind the proxy, each forwarded client has its own bucket.
+        assert _post(proxy, _many(1), ip="198.51.100.1").status_code == 204
+        assert _post(proxy, _many(1), ip="198.51.100.2").status_code == 204
+        assert _post(proxy, _many(1), ip="198.51.100.1").status_code == 429
+        # A direct client can't pick its bucket with X-Forwarded-For.
+        direct = TestClient(proxy.app, client=("203.0.113.9", 1))
+        assert _post(direct, _many(1), ip="198.51.100.3").status_code == 204
+        assert _post(direct, _many(1), ip="198.51.100.4").status_code == 429
+
+
+def test_trusted_proxies_config():
+    from pydantic import ValidationError
+
+    from blink_visual.config import CollectConfig
+
+    assert CollectConfig().trusted_proxies == ["127.0.0.1/32"]
+    proxies = CollectConfig(trusted_proxies=["10.0.0.0/8", "::1"]).trusted_proxies
+    assert proxies == ["10.0.0.0/8", "::1/128"]
+    with pytest.raises(ValidationError):
+        CollectConfig(trusted_proxies=["proxy.example"])
+
+
+def test_drop_counters_are_kept_in_memory_and_flushed(tmp_path):
+    client, store, clock = _app(tmp_path, {"burst_per_ip": 1})
+    with store:
+        assert _post(client, _many(1)).status_code == 204
+        assert [_post(client, _many(1)).status_code for _ in range(3)] == [429] * 3
+        assert dropped(store, "checkout", days=1) == {}  # nothing written yet
+        assert client.app.state.drops.pending
+        clock.now += 5.0  # the flush interval: the next drop writes everything
+        assert _post(client, _many(1)).status_code == 204  # refilled
+        assert _post(client, _many(1)).status_code == 429
+        assert dropped(store, "checkout", days=1) == {"rate_ip": 4}
+        assert not client.app.state.drops.pending
+
+
+def test_drop_counter_keeps_counts_when_the_store_fails(tmp_path):
+    import sqlite3
+
+    from blink_visual.rum.store import DropCounter
+    from blink_visual.store import Store
+
+    class Broken:
+        def transaction(self):
+            raise sqlite3.OperationalError("database is locked")
+
+    with Store(tmp_path / ".blink") as store:
+        counter = DropCounter(store, clock=Clock())
+        counter.add("checkout", "invalid", 2)
+        real, store.db = store.db, Broken()
+        try:
+            with pytest.raises(sqlite3.OperationalError):
+                counter.flush()
+        finally:
+            store.db = real
+        assert counter.flush() == 1
+        assert dropped(store, "checkout", days=1) == {"invalid": 2}
+
+
+def test_store_errors_give_503(tmp_path, monkeypatch):
+    import sqlite3
+
+    import blink_visual.rum.collector as collector_module
+
+    def locked(*args, **kwargs):
+        raise sqlite3.OperationalError("database is locked")
+
+    monkeypatch.setattr(collector_module, "record_reports", locked)
+    client, store, _ = _app(tmp_path)
+    with store:
+        assert _post(client, _many(2)).status_code == 503
+        assert _dropped(client, store) == {"store_busy": 2}
+
+
+def test_hash_mismatch_groups_by_script(tmp_path):
+    from blink_visual.config import TargetConfig
+    from blink_visual.rum.findings import MAX_HASH_SAMPLES
+    from blink_visual.store import Store
+
+    target = TargetConfig(name="checkout", url=PAGE)
+    known = snapshot(
+        scripts=(script("https://cdn.example/w.js", "sha384-W", sha256="00" * 32),),
+    )
+    with Store(tmp_path / ".blink") as store:
+        forged = [
+            RumReport("csp-hash", PAGE, source="https://cdn.example/w.js", hash=f"sha256-{i:043d}=")
+            for i in range(20)
+        ]
+        _rows(store, *forged, forged[3])
+        (finding,) = rum_findings(store, target, [known], days=7)
+        assert finding.change_type == "hash_mismatch"
+        assert finding.subject == "script:https://cdn.example/w.js"
+        assert finding.evidence["distinct_hashes"] == 20
+        assert finding.evidence["reported"] == forged[3].hash  # the most reported
+        assert len(finding.evidence["reported_hashes"]) == MAX_HASH_SAMPLES
+        assert finding.attributes["reports"] == 21
+
+
+def test_findings_are_capped_per_change_type(tmp_path):
+    from blink_visual.config import TargetConfig
+    from blink_visual.rum.findings import MAX_FINDINGS_PER_TYPE
+    from blink_visual.store import Store
+
+    target = TargetConfig(name="checkout", url=PAGE)
+    with Store(tmp_path / ".blink") as store:
+        reports = [
+            RumReport("csp-violation", PAGE, "img-src", f"https://h{i}.example/p")
+            for i in range(MAX_FINDINGS_PER_TYPE + 10)
+        ]
+        _rows(store, *reports, reports[-1])  # the last one has the most reports
+        found = rum_findings(store, target, [], days=7)
+        assert len(found) == MAX_FINDINGS_PER_TYPE + 1
+        listed = {f.subject for f in found}
+        assert f"img-src:https://h{MAX_FINDINGS_PER_TYPE + 9}.example" in listed
+        (rest,) = [f for f in found if f.subject == "new_destination:more"]
+        assert rest.attributes["more"] == 10
+        assert RuleEngine().grade(rest).severity == Severity.MEDIUM
+
+
+def test_report_lists_top_scripts_and_counts_the_rest(project):
+    from blink_visual.report import REAL_USER_ROWS, _real_users
+
+    target = project.config.targets[0]
+    with project.open_store() as store:
+        reports = [
+            RumReport("csp-hash", PAGE, source=f"https://cdn.example/{i}.js", hash=EMPTY_SHA256)
+            for i in range(REAL_USER_ROWS + 5)
+        ]
+        _rows(store, *reports, reports[7], reports[7])
+        rum = _real_users(project, store, target)
+        assert rum is not None
+        assert len(rum["scripts"]) == REAL_USER_ROWS
+        assert rum["scripts_more"] == 5
+        assert rum["scripts"][0] == {
+            "url": "https://cdn.example/7.js",
+            "reports": 3,
+            "approved": False,
+        }
+        assert rum["destinations_more"] == 0

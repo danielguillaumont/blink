@@ -61,6 +61,17 @@ class _Policy:
         entry = self.entry(url)
         return entry is not None and entry.reads_payment_fields
 
+    def read_authorized(self, read: FieldRead) -> bool:
+        """A read is authorized when an authorized reader is on the call stack **and** every
+        other script on it is approved (or an authorized reader itself).
+
+        So jQuery's ``val()`` called by an approved checkout script is fine, but a skimmer
+        calling an approved reader (or jQuery) to read the field for it is not: the skimmer's
+        own frame is on the stack. An empty stack (unattributed) is never authorized.
+        """
+        known = all(self.reader_allowed(u) or self.entry(u) is not None for u in read.scripts)
+        return known and any(map(self.reader_allowed, read.scripts))
+
     def destination_allowed(self, destination: str, scripts: Sequence[str]) -> bool:
         if _prefix_match(destination, self.config.data_destinations, self.page_origin):
             return True
@@ -74,6 +85,14 @@ class _Policy:
         """The script to blame: the first on the stack that isn't approved, else the first."""
         for url in scripts:
             if self.entry(url) is None:
+                return url
+        return scripts[0] if scripts else "unknown"
+
+    def blame_read(self, scripts: Sequence[str]) -> str:
+        """The script to blame for a read: the first that is neither approved nor an
+        authorized reader, else the first."""
+        for url in scripts:
+            if self.entry(url) is None and not self.reader_allowed(url):
                 return url
         return scripts[0] if scripts else "unknown"
 
@@ -101,9 +120,7 @@ class DataflowDetector:
             return []
         policy = _Policy(ctx)
         findings = self._exfiltration(record, policy)
-        unauthorized = [
-            r for r in record.reads if r.payment and not any(map(policy.reader_allowed, r.scripts))
-        ]
+        unauthorized = [r for r in record.reads if r.payment and not policy.read_authorized(r)]
         findings += self._field_reads(unauthorized, policy)
         findings += self._correlated(record, unauthorized, policy)
         return findings
@@ -159,7 +176,7 @@ class DataflowDetector:
     def _field_reads(reads: list[FieldRead], policy: _Policy) -> list[Finding]:
         by_script: dict[str, list[FieldRead]] = {}
         for read in reads:
-            by_script.setdefault(policy.attribute(read.scripts), []).append(read)
+            by_script.setdefault(policy.blame_read(read.scripts), []).append(read)
         findings: list[Finding] = []
         for script, group in sorted(by_script.items()):
             kinds = sorted({r.kind for r in group})
@@ -207,7 +224,7 @@ class DataflowDetector:
         matched = {m.origin for m in record.matches}
         readers: dict[str, str] = {}
         for read in reads:
-            script = policy.attribute(read.scripts)
+            script = policy.blame_read(read.scripts)
             readers.setdefault(_source(script, policy.page_origin), script)
         findings: list[Finding] = []
         reported: set[tuple[str, str]] = set()

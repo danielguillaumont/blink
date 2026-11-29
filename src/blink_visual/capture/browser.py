@@ -287,7 +287,6 @@ def proxy_settings(environ: Mapping[str, str] | None = None) -> dict[str, str] |
     return settings
 
 
-
 def redact_snapshot_urls(snapshot: Snapshot, values: Collection[str]) -> Snapshot:
     """Remove secrets and the capture's canary values from every URL the snapshot stores (a GET
     exfiltration, or a journey step that hands a canary to a test store, puts them there)."""
@@ -314,8 +313,12 @@ def redact_snapshot_urls(snapshot: Snapshot, values: Collection[str]) -> Snapsho
             ),
         )
     return replace(
-        snapshot, requests=requests, final_url=clean(snapshot.final_url), journey=journey
+        snapshot,
+        requests=requests,
+        final_url=redact_text(snapshot.final_url, values),
+        journey=journey,
     )
+
 
 class Capturer:
     """Owns a Playwright Chromium instance; each capture uses a fresh browser context.

@@ -26,10 +26,11 @@ profiles:                        # optional custom browser profiles
 collect:                        # blink collect, real-user CSP reports (see real-user-telemetry.md)
   public_url: null              # e.g. https://reports.shop.example (behind TLS)
   allowed_origins: []           # page origins accepted besides each target's own
-  rate_per_ip: 60               # reports per minute per client IP (burst_per_ip: 30)
-  rate_per_target: 1200         # per target (burst_per_target: 300)
-  max_unique_per_target: 5000   # storage quota (reports roll up per unique tuple)
-  window_days: 7                # how far back scans and the report look
+  rate_per_ip: 60               # report entries per minute per client (IPv6: per /64; burst_per_ip: 30)
+  rate_per_target: 1200         # report entries per minute per target, parsed requests only (burst_per_target: 300)
+  max_unique_per_target: 5000   # unique tuples seen in the window (+10% reserve for never-seen origins)
+  window_days: 7                # how far back scans and the report look; older rows are pruned
+  trusted_proxies: [127.0.0.1]  # peers whose X-Forwarded-For names the client (your TLS proxy)
 
 intel:                          # threat intel cache, filled by `blink intel update` (see threat-intel.md)
   enabled: true                 # scans read the cache only, never the network

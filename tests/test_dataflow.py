@@ -165,20 +165,63 @@ def test_approved_readers(store):
     ]
 
 
-def test_read_through_an_approved_library_blames_the_caller(store):
-    jquery = "https://shop.example/jquery.js"
-    entry = approve(
-        InventoryEntry(id="jquery", type="first-party", url=jquery),
+def _approved(entry_id: str, url: str, *, reader: bool) -> InventoryEntry:
+    return approve(
+        InventoryEntry(id=entry_id, type="first-party", url=url),
         justification="lib",
         owner="web",
         approved_by="erin",
+        reads_payment_fields=reader,
     )
+
+
+@pytest.mark.parametrize("jquery_reads", [False, True])
+def test_read_through_an_approved_library_blames_the_caller(store, jquery_reads):
+    # Even when the library itself is an authorized reader, the skimmer's frame on the stack
+    # makes the read unauthorized (it used to launder the read through the approved reader).
+    jquery = "https://shop.example/jquery.js"
+    inventory = Inventory(scripts=[_approved("jquery", jquery, reader=jquery_reads)])
     via_lib = FieldRead(field="input[name=cardnumber]", kind="pan", scripts=(jquery, SKIM), count=3)
-    (finding,) = detect(
-        store, DataflowRecord(reads=(via_lib,)), inventory=Inventory(scripts=[entry])
-    )
+    (finding,) = detect(store, DataflowRecord(reads=(via_lib,)), inventory=inventory)
+    assert finding.change_type == "field_read"
     assert finding.evidence["script"] == SKIM
     assert finding.attributes["confidence"] == "medium"
+
+
+def test_read_through_an_approved_reader_with_field_readers_self_is_still_flagged(store):
+    via_app = FieldRead(field="input[name=cardnumber]", kind="pan", scripts=(APP, SKIM))
+    found = detect(store, DataflowRecord(reads=(via_app,)), tgt=target(field_readers=["self"]))
+    assert kinds(found) == ["field_read"] and found[0].evidence["script"] == SKIM
+
+
+def test_woocommerce_shaped_stack_of_approved_scripts_is_authorized(store):
+    # jQuery (approved, not a reader) called by WooCommerce's card form (approved reader).
+    jquery = "https://shop.example/wp-includes/js/jquery/jquery.min.js"
+    form = "https://shop.example/wp-content/plugins/woocommerce/credit-card-form.min.js"
+    payment = "https://shop.example/wp-content/plugins/woocommerce/jquery.payment.min.js"
+    inventory = Inventory(
+        scripts=[
+            _approved("jquery", jquery, reader=False),
+            _approved("card-form", form, reader=True),
+            _approved("jquery-payment", payment, reader=True),
+        ]
+    )
+    reads = (
+        FieldRead(field="input[name=cardnumber]", kind="pan", scripts=(jquery, form)),
+        FieldRead(field="input[name=cvc]", kind="cvc", scripts=(jquery, payment, form)),
+    )
+    assert detect(store, DataflowRecord(reads=reads), inventory=inventory) == []
+    # Only approved non-readers on the stack: nobody is authorized to read the field.
+    only_jquery = FieldRead(field="input[name=cardnumber]", kind="pan", scripts=(jquery,))
+    found = detect(store, DataflowRecord(reads=(only_jquery,)), inventory=inventory)
+    assert kinds(found) == ["field_read"]
+
+
+def test_unattributed_read_is_flagged(store):
+    blind = FieldRead(field="input[name=cardnumber]", kind="pan", scripts=())
+    (finding,) = detect(store, DataflowRecord(reads=(blind,)), tgt=target(field_readers=["self"]))
+    assert finding.evidence["script"] == "unknown"
+    assert finding.attributes["confidence"] == "low"
 
 
 def test_inline_and_eval_confidence(store):

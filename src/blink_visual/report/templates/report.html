@@ -111,8 +111,8 @@
     <tr>
       <td>{{ t.name }}<br><span class="muted">last {{ t.rum.window_days }} days</span></td>
       <td>{{ t.rum.reports }}<br><span class="muted">{% for kind, n in t.rum.volumes.items() %}{{ kind }}: {{ n }}{% if not loop.last %}; {% endif %}{% endfor %}{% if t.rum.dropped %}<br>dropped: {% for reason, n in t.rum.dropped.items() %}{{ reason }} {{ n }}{% if not loop.last %}, {% endif %}{% endfor %}{% endif %}</span></td>
-      <td>{% for s in t.rum.scripts %}<code>{{ s.url }}</code> ({{ s.reports }}) {% if s.approved %}<span class="badge ok">in inventory</span>{% else %}<span class="badge high">not in inventory</span>{% endif %}<br>{% else %}<span class="muted">none</span>{% endfor %}</td>
-      <td>{% for d in t.rum.destinations %}<code>{{ d.origin }}</code> ({{ d.reports }})<br>{% else %}<span class="muted">none</span>{% endfor %}</td>
+      <td>{% for s in t.rum.scripts %}<code>{{ s.url }}</code> ({{ s.reports }}) {% if s.approved %}<span class="badge ok">in inventory</span>{% else %}<span class="badge high">not in inventory</span>{% endif %}<br>{% else %}<span class="muted">none</span>{% endfor %}{% if t.rum.scripts_more %}<span class="muted">and {{ t.rum.scripts_more }} more</span>{% endif %}</td>
+      <td>{% for d in t.rum.destinations %}<code>{{ d.origin }}</code> ({{ d.reports }})<br>{% else %}<span class="muted">none</span>{% endfor %}{% if t.rum.destinations_more %}<span class="muted">and {{ t.rum.destinations_more }} more</span>{% endif %}</td>
     </tr>
     {% endfor %}
   </table>

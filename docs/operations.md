@@ -124,8 +124,16 @@ alerts:
   the title as the body, and every alert field as a `blink.<field>` attribute, under
   `service.name: blink`.
 
-The HTTP sinks always verify TLS. Credentials come only from environment variables and are
-never logged or written to the dead-letter file. Sigma rules for the alerts are in
+The SIEM sinks (`splunk_hec`, `elastic`, `otlp`) send credentials only over `https://`, and
+always verify TLS (`ca_file` adds a private CA). Plain `http://` is accepted only for a
+loopback collector such as a local OpenTelemetry Collector, and any other `http://` URL is a
+configuration error. Redirects are never followed, because urllib would forward the
+`Authorization` header to the new address and turn the POST into a GET. A 3xx response is a
+delivery error that names the problem. A `200` reply that isn't the service's JSON (an HTML
+proxy or login page) is a failure too, not a delivery. An empty body is accepted only from
+OTLP, where it is valid. Credentials come only from environment variables. Error text
+returned by a service is cut to 200 characters and scrubbed of every credential the request
+carried before it reaches the log, the dead-letter file or the ledger. Sigma rules for the alerts are in
 [`deploy/sigma/`](https://github.com/danielguillaumont/blink/tree/main/deploy/sigma), with
 field mappings for each sink.
 

@@ -43,10 +43,9 @@ class CollectorServer:
                 access_log=False,
                 lifespan="off",
                 server_header=False,
-                # Behind a reverse proxy the client IP comes from X-Forwarded-For; only trust it
-                # from the loopback proxy (Caddy on the same host).
-                proxy_headers=True,
-                forwarded_allow_ips="127.0.0.1",
+                # The app reads X-Forwarded-For itself, only from collect.trusted_proxies
+                # (default: the loopback proxy, Caddy on the same host).
+                proxy_headers=False,
             )
         )
         self._thread: threading.Thread | None = None
@@ -75,17 +74,23 @@ class CollectorServer:
             time.sleep(0.02)
         return self
 
+    def flush(self) -> None:
+        """Write the drop counters the collector keeps in memory."""
+        self.app.state.flush()
+
     def serve_forever(self) -> None:
         try:
             self._server.run(sockets=[self._socket])
         finally:
             self._socket.close()
+            self.flush()
 
     def stop(self) -> None:
         self._server.should_exit = True
         if self._thread is not None:
             self._thread.join(timeout=10)
         self._socket.close()
+        self.flush()
 
     def __enter__(self) -> CollectorServer:
         return self.start()

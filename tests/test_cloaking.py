@@ -91,6 +91,69 @@ def test_query_strings_ignore_list_and_approved_scripts():
     assert _graded(extra, inventory=Inventory(scripts=[entry])) == []
 
 
+def _app_variant(sha: str, url: str = "https://shop.example/app.js?v=2"):
+    base = snapshot()
+    return (script(url, sha), *base.scripts[1:])
+
+
+def test_same_url_with_different_content_is_cloaking():
+    # Server-side cloaking: one URL, the skimmer for iPhones and the clean file for the rest.
+    (finding,) = _graded(_pair(scripts=_app_variant("sha384-SKIM")))
+    assert finding.subject == "script_content:https://shop.example/app.js"
+    assert finding.severity == Severity.HIGH
+    assert finding.profile == "mobile-safari-ish"
+    assert finding.evidence["variants"] == [
+        {"sha384": "sha384-APP", "profiles": ["desktop-chrome"]},
+        {"sha384": "sha384-SKIM", "profiles": ["mobile-safari-ish"]},
+    ]
+    ignoring = TARGET.model_copy(update={"cloaking": CloakingConfig(ignore=[r"/app\.js$"])})
+    assert _graded(_pair(scripts=_app_variant("sha384-SKIM")), ignoring) == []
+
+
+def test_content_divergence_of_approved_scripts():
+    app = script("https://shop.example/app.js", "sha384-APP")
+    snaps = _pair(scripts=_app_variant("sha384-SKIM", app.url or ""))
+    common = {"justification": "Checkout UI", "owner": "web-team", "approved_by": "alice"}
+    dynamic = approve(entry_for(app, PAGE), dynamic=True, **common)
+    (finding,) = _graded(snaps, inventory=Inventory(scripts=[dynamic]))
+    assert finding.attributes["approved_dynamic"] is True
+    assert finding.severity == Severity.MEDIUM
+    # A pinned approval is checked against its hash per profile by the inventory detector.
+    pinned = approve(entry_for(app, PAGE), **common)
+    assert pinned.pinned
+    assert _graded(snaps, inventory=Inventory(scripts=[pinned])) == []
+
+
+def test_every_profile_with_its_own_copy_looks_per_request():
+    profiles = ["desktop-chrome", "mobile-safari-ish", "tablet"]
+    target = TARGET.model_copy(update={"profiles": profiles})
+    snaps = {
+        name: snapshot(id=f"snap-{n}", profile=name, scripts=_app_variant(f"sha384-V{n}"))
+        for n, name in enumerate(profiles)
+    }
+    (finding,) = _graded(snaps, target)
+    assert finding.attributes["all_distinct"] is True
+    assert finding.severity == Severity.LOW
+    # Two profiles agreeing against a third is the cloaking shape again.
+    snaps["tablet"] = snapshot(id="snap-t", profile="tablet", scripts=_app_variant("sha384-V0"))
+    (finding,) = _graded(snaps, target)
+    assert finding.attributes["all_distinct"] is False
+    assert finding.severity == Severity.HIGH
+    assert finding.evidence["present_in"] == ["mobile-safari-ish"]
+
+
+def test_ignore_patterns_match_the_key_without_the_kind():
+    # The documented example: an origin pattern, not "destination:<origin>".
+    base = snapshot()
+    snaps = _pair(
+        requests=(*base.requests, RequestRecord("https://m.analytics.example/p", "GET", "image"))
+    )
+    documented = CloakingConfig(ignore=[r"^https://m\.analytics\.example$"])
+    assert _graded(snaps, TARGET.model_copy(update={"cloaking": documented})) == []
+    prefixed = CloakingConfig(ignore=[r"^destination:https://m\.analytics\.example$"])
+    assert len(_graded(snaps, TARGET.model_copy(update={"cloaking": prefixed}))) == 1
+
+
 def test_needs_two_profiles():
     assert divergence_findings(TARGET, {"desktop-chrome": snapshot()}) == []
 

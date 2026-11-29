@@ -10,7 +10,7 @@ import base64
 import binascii
 import ipaddress
 import re
-from urllib.parse import urlsplit
+from urllib.parse import urlsplit, urlunsplit
 
 from .db import IntelDB, open_intel
 
@@ -18,6 +18,8 @@ __all__ = [
     "IntelDB",
     "hex_to_b64",
     "intel_domain",
+    "is_public_suffix",
+    "normalize_url",
     "open_intel",
     "registrable_domain",
     "sri_to_hex",
@@ -42,6 +44,32 @@ MULTI_LABEL_SUFFIXES = frozenset(
     }
 )  # fmt: skip
 _LABEL = re.compile(r"^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$")
+DEFAULT_PORTS = {"http": 80, "https": 443, "ws": 80, "wss": 443}
+
+
+def is_public_suffix(domain: str) -> bool:
+    """A bare TLD or one of the known multi-label suffixes (``co.uk``): never an indicator."""
+    domain = domain.strip().lower().rstrip(".")
+    return "." not in domain or domain in MULTI_LABEL_SUFFIXES
+
+
+def normalize_url(url: str) -> str | None:
+    """``scheme://host[:port]/path`` for matching URLs: lower-case host without a trailing dot,
+    IPv6 in brackets, no default port, no userinfo, query or fragment. ``None`` if unusable."""
+    try:
+        parts = urlsplit(url.strip())
+        host = (parts.hostname or "").rstrip(".")
+        port = parts.port
+    except ValueError:
+        return None
+    scheme = parts.scheme.lower()
+    if not host or not scheme:
+        return None
+    if ":" in host:
+        host = f"[{host}]"
+    if port is not None and port != DEFAULT_PORTS.get(scheme):
+        host += f":{port}"
+    return urlunsplit((scheme, host, parts.path or "/", "", ""))
 
 
 def registrable_domain(host: str) -> str | None:
