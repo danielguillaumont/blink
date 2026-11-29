@@ -62,10 +62,11 @@ detects. It covers two scopes: the **monitored payment page** (the merchant's ch
 
 **Not covered (honest limitations)**
 
-- **Cloaking.** Skimmers that activate only for specific geographies, user agents, logged-in
-  users, times of day or after a delay can evade an agentless scanner. Mitigation: rotate
-  browser profiles and schedules, and deploy CSP `report-to` reporting from real users
-  alongside Blink.
+- **Cloaking, partly.** Since 2.2, a profile matrix (user agent, viewport, locale, timezone,
+  returning visitor, per-profile proxy) and cross-profile divergence catch skimmers served only
+  to some of those profiles. Skimmers that activate for logged-in users, at certain times, for a
+  random share of visitors or after a delay can still evade an agentless scanner. Mitigation:
+  rotate schedules, and deploy CSP `report-to` reporting from real users alongside Blink.
 - **Real-time protection.** Blink is periodic. It detects tampering after the fact; it does
   not block a script in a customer's browser.
 - **Server-side compromise** that does not change what the browser receives (for example,

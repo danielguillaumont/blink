@@ -56,7 +56,10 @@ def _has(module: str) -> bool:
 
 def check_extras(has: Callable[[str], bool] = _has) -> list[Check]:
     wanted = {
-        "capture": (["playwright"], "baseline, scan, capture, daemon and report PDFs"),
+        "capture": (
+            ["playwright", "yara"],
+            "baseline, scan, capture, daemon, report PDFs and YARA matching",
+        ),
         "server": (["fastapi", "uvicorn", "apscheduler"], "serve, daemon and lab"),
     }
     out = []
