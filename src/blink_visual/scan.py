@@ -3,11 +3,12 @@
 from __future__ import annotations
 
 import json
+import time
 from collections import Counter
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from .alerts import AlertManager, Notification
 from .capture.browser import Capturer, new_snapshot_id
@@ -30,6 +31,9 @@ from .rules import RuleEngine
 from .store import Store, utc_now
 
 REPORT_SCHEMA_VERSION = 2
+
+if TYPE_CHECKING:
+    from .learn import LearnedTarget
 
 STATUS_OK = "ok"
 STATUS_NO_BASELINE = "no_baseline"
@@ -150,6 +154,64 @@ def establish_baseline(
     return snapshots
 
 
+def learn_baseline(
+    project: Project,
+    store: Store,
+    target: TargetConfig,
+    capturer: Capturer,
+    *,
+    captures: int = 3,
+    interval_s: float = 0.0,
+    profiles: Sequence[str] | None = None,
+    reason: str = "",
+    sleep: Callable[[float], None] = time.sleep,
+    before_capture: Callable[[int], None] | None = None,
+) -> tuple[list[Snapshot], LearnedTarget]:
+    """Capture ``target`` ``captures`` times, learn what varies, keep the last as the baseline.
+
+    Captures use the target exactly as configured in ``blink.yaml`` (without previously
+    learned rules), so re-learning sees every volatile value again. The learned rules for
+    this target replace the previous ones in ``blink.learned.yaml``.
+    """
+    from .config import load_config
+    from .learn import learn_target, load_learned, save_learned
+
+    raw = load_config(project.config_path).target(target.name) if project.exists else target
+    names = _profiles(raw, profiles)
+    runs: dict[str, list[Snapshot]] = {name: [] for name in names}
+    for index in range(captures):
+        if index and interval_s > 0:
+            sleep(interval_s)
+        if before_capture is not None:
+            before_capture(index)
+        for name in names:
+            snapshot = capturer.capture(raw, name, project.config.profile(name), store)
+            store.save_snapshot(snapshot)
+            runs[name].append(snapshot)
+    learned = learn_target(runs, store)
+    why = reason or f"learned from {captures} captures"
+    for name, snapshots in runs.items():
+        store.set_baseline(target.name, name, snapshots[-1].id, reason=why)
+    file = load_learned(project.learned_path)
+    save_learned(
+        project.learned_path,
+        file.model_copy(update={"targets": {**file.targets, target.name: learned}}),
+    )
+    store.ledger.append(
+        "baseline.learned",
+        {
+            "target": target.name,
+            "profiles": names,
+            "captures": captures,
+            "snapshots": {name: [s.id for s in snaps] for name, snaps in runs.items()},
+            "rules": learned.rule_count,
+            "structural": len(learned.structural),
+        },
+        at=utc_now(),
+    )
+    return [snaps[-1] for snaps in runs.values()], learned
+
+
 def compare_snapshots(
     project: Project,
     store: Store,
@@ -161,13 +223,17 @@ def compare_snapshots(
     inventory: Inventory | None = None,
     now: datetime | None = None,
 ) -> list[Finding]:
+    from .learn import canonical_snapshot
+
+    learned = project.learned.get(target.name)
     ctx = DetectionContext(
-        baseline=baseline,
-        current=current,
+        baseline=canonical_snapshot(baseline, learned, store),
+        current=canonical_snapshot(current, learned, store),
         target=target,
         store=store,
         now=now or datetime.now(UTC),
         inventory=inventory,
+        learned=learned,
     )
     engine = engine or rule_engine(project)
     graded = engine.grade_all(run_detectors(ctx))

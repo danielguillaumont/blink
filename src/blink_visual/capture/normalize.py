@@ -7,6 +7,8 @@ Pure functions over serialized HTML. Rules come from ``normalize:`` in ``blink.y
 - ``volatile_attributes``: attribute values replaced by a marker on matching elements
   (for example a CSRF token in ``input[name=csrf_token]``).
 - ``volatile_text``: text inside matching elements replaced by a marker (timestamps, promos).
+- ``volatile_query``: only the named query parameter values of a URL attribute are replaced
+  (a cache-buster on an image), so a change of host or path is still visible.
 - ``regexes``: applied last, to the serialized document.
 
 Structure is preserved: a volatile attribute keeps its name and a volatile element keeps
@@ -18,6 +20,7 @@ from __future__ import annotations
 import hashlib
 import re
 from collections.abc import Iterable
+from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
 from bs4 import BeautifulSoup
 from bs4.element import Comment, NavigableString, Tag
@@ -54,6 +57,11 @@ def normalize_soup(soup: BeautifulSoup, config: NormalizeConfig) -> BeautifulSou
             for name in rule.attributes:
                 if name in element.attrs:
                     element.attrs[name] = VOLATILE
+    for query in config.volatile_query:
+        for element in _select(soup, query.selector):
+            value = element.attrs.get(query.attribute)
+            if isinstance(value, str):
+                element.attrs[query.attribute] = mask_query(value, query.params)
     for selector in config.volatile_text:
         for element in _select(soup, selector):
             strings = [
@@ -65,6 +73,17 @@ def normalize_soup(soup: BeautifulSoup, config: NormalizeConfig) -> BeautifulSou
                 string.replace_with("")
             element.insert(0, NavigableString(VOLATILE))
     return soup
+
+
+def mask_query(url: str, params: Iterable[str]) -> str:
+    """``url`` with the values of ``params`` replaced by the volatile marker."""
+    parts = urlsplit(url)
+    if not parts.query:
+        return url
+    names = set(params)
+    pairs = parse_qsl(parts.query, keep_blank_values=True)
+    masked = [(k, VOLATILE if k in names else v) for k, v in pairs]
+    return urlunsplit(parts._replace(query=urlencode(masked, safe="[]")))
 
 
 def apply_regexes(text: str, config: NormalizeConfig) -> str:
