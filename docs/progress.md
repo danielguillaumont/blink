@@ -31,6 +31,19 @@ uploaded. Full detail is in [releasing.md](releasing.md).
 5. **First upload.** The next pushed version tag publishes to PyPI. PyPI versions can't be
    overwritten, so the upload happens only on a tag push, never on a manual re-run.
 
+### 2. A live `blink explain` check (Phase 20)
+
+`blink explain` is tested against a fake client. The one test that calls the real Anthropic
+API (`tests/test_explain.py::test_live_explain`) is skipped because it needs a key and makes a
+billed call. To run it once:
+
+```bash
+pip install -e ".[ai]"
+ANTHROPIC_API_KEY=... BLINK_LIVE_AI=1 pytest -q tests/test_explain.py::test_live_explain
+```
+
+Don't add the key to CI unless you want every run billed.
+
 ## Phase 0: Reset and hygiene
 
 - **Date:** 2026-11-27
@@ -450,3 +463,46 @@ uploaded. Full detail is in [releasing.md](releasing.md).
   - The registrable domain uses a short built-in suffix list, not the Public Suffix List.
   - Provenance can't judge custom bundles.
   - RDAP coverage depends on the registry.
+
+## Phase 20: SIEM outputs, forensic bundle, MCP and explain
+
+- **Date:** 2026-11-29
+- **PR:** #21
+- **Delivered:**
+  - **SIEM sinks:** `splunk_hec` (HEC event endpoint), `elastic` (ECS documents through `_bulk`
+    with the `create` op; API-key or basic auth) and `otlp` (OpenTelemetry logs over OTLP/HTTP
+    JSON). All use the standard library's HTTP client with TLS verification, an optional
+    private CA and credentials from environment variables only. They share the dispatcher's
+    retries, backoff, dead-letter file and `alert.dead_letter` ledger record.
+  - **Sigma rules** in `deploy/sigma/` (5 rules, plus field mappings for each sink).
+  - **`blink evidence export (--run ID | --from T --to T) [--by NAME]`** writes a signed zip
+    holding runs, snapshots, evidence blobs, the ledger excerpt and signed head, a custody
+    record and a manifest signed with ed25519 (schema `blink.evidence.v1`).
+    **`blink evidence verify BUNDLE [--public-key]`** checks all of it offline. Export is
+    recorded in the ledger.
+  - **`blink mcp`** (`[mcp]`, MCP SDK 2.x): seven read-only tools over stdio.
+  - **`blink explain FINDING`** (`[ai]`): a redacted finding and its deobfuscated diff go to
+    the Anthropic API (default `claude-opus-5-5`, adaptive thinking, server-side refusal
+    fallback), and the call returns an advisory triage summary. `--dry-run` shows the
+    payload; the ledger keeps a hash of each payload sent.
+  - **Config:** `ai:` (model, effort, max_tokens, api_key_env, timeout, diff lines). The
+    `ai` extra is now `anthropic>=2.14,<3` and the `mcp` extra `mcp>=2.3,<3` (ADR 0012).
+  - **CI:** the quality job installs `[ai,mcp]` and runs their tests. The test matrix runs
+    without them, which proves they skip cleanly.
+  - **Docs:** `docs/evidence.md`, `docs/ai-assist.md` and ADR 0012; updated operations (SIEM
+    sinks), configuration, threat model (B11–B13) and README.
+- **Acceptance:**
+  - Each sink has a retry and a dead-letter test: `tests/test_siem_sinks.py`, run against a
+    local HTTP server that fails, then succeeds or keeps failing.
+  - A tampered bundle fails verification (`tests/test_evidence.py`): a modified blob,
+    modified report, removed or added file, edited manifest, removed signature, edited ledger
+    line, a different pinned key and a non-zip file all fail.
+  - AI and MCP are skipped cleanly when their extras are absent: `MissingExtraError` tests,
+    an MCP protocol smoke test through the SDK's in-process client (`importorskip`), and the
+    explain redactor and request tests (`tests/test_explain.py`, including a Hypothesis test
+    that no canary value survives redaction).
+- **Skipped:** the live Anthropic call (`test_live_explain`) needs a key; see ACTION NEEDED.
+- **Known gaps:**
+  - The MCP server is stdio only, with no HTTP transport and no auth.
+  - Evidence custody is recorded at export only.
+  - `explain` sends one finding at a time.

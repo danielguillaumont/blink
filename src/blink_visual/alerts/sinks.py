@@ -1,4 +1,5 @@
-"""Alert sinks: webhook (generic, Slack, Teams), SMTP, syslog CEF and a JSONL file.
+"""Alert sinks: webhook (generic, Slack, Teams), SMTP, syslog CEF, a JSONL file, and the SIEM
+sinks in :mod:`.siem` (Splunk HEC, Elastic ECS, OpenTelemetry logs).
 
 Sinks use only the standard library (``urllib``, ``smtplib``, ``socket``). Secrets (webhook
 URLs, SMTP credentials) come from environment variables named in ``blink.yaml`` and are never
@@ -19,7 +20,16 @@ from email.message import EmailMessage
 from pathlib import Path
 from typing import Any, Protocol
 
-from ..config import JsonlSink, SinkConfig, SmtpSink, SyslogSink, WebhookSink
+from ..config import (
+    ElasticSink,
+    JsonlSink,
+    OtlpSink,
+    SinkConfig,
+    SmtpSink,
+    SplunkHecSink,
+    SyslogSink,
+    WebhookSink,
+)
 from ..errors import ConfigError
 from . import Notification
 
@@ -308,4 +318,12 @@ def build_sink(config: SinkConfig, *, base: Path, version: str) -> Sink:
         return SmtpSender(config)
     if isinstance(config, SyslogSink):
         return SyslogSender(config, version=version)
+    if isinstance(config, (SplunkHecSink, ElasticSink, OtlpSink)):
+        from .siem import ElasticSender, OtlpSender, SplunkHecSender
+
+        if isinstance(config, SplunkHecSink):
+            return SplunkHecSender(config)
+        if isinstance(config, ElasticSink):
+            return ElasticSender(config, version=version)
+        return OtlpSender(config, version=version)
     return JsonlSender(config, base=base)

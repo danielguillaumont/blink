@@ -1,0 +1,27 @@
+title: Blink - Indicator of compromise on the payment page
+id: a25ff07d-59f7-4ca6-ba43-73609c15e14b
+status: experimental
+description: >-
+  A script, script hash, form action or network destination on a monitored payment page
+  matches an imported indicator of compromise (blink intel import).
+references:
+  - https://danielguillaumont.github.io/blink/threat-intel/
+author: Blink project
+date: 2026-11-29
+tags:
+  - attack.initial_access
+  - attack.t1195.002
+logsource:
+  product: blink
+  service: alerts
+detection:
+  selection:
+    detector: intel
+    change_type: ioc_match
+  condition: selection
+fields:
+  - target
+  - subject
+falsepositives:
+  - Stale or overly broad indicator lists
+level: critical

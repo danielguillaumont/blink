@@ -121,6 +121,7 @@ blink daemon --metrics-port 9464                       # scheduled scans and ale
 blink serve                                            # dashboard on http://127.0.0.1:8765
 blink collect                                          # CSP reports from real browsers (behind TLS)
 blink intel update                                     # library fingerprints, OSV, RDAP (cached)
+blink evidence export --run RUN_ID                     # signed forensic bundle (verify offline)
 blink report                                           # signed audit evidence
 ```
 
@@ -195,7 +196,9 @@ report generated from the lab on every build.
 | Deobfuscation, YARA, cloaking | [docs/obfuscation-and-cloaking.md](docs/obfuscation-and-cloaking.md) |
 | Real-user CSP reports (`blink collect`), `blink csp simulate` | [docs/real-user-telemetry.md](docs/real-user-telemetry.md) |
 | Threat intel: library provenance, OSV, RDAP domain age and ownership, IoCs | [docs/threat-intel.md](docs/threat-intel.md) |
-| Daemon, alerts, sinks, ledger, metrics | [docs/operations.md](docs/operations.md) |
+| Daemon, alerts, sinks (Slack, Teams, syslog, Splunk, Elastic, OTLP), ledger, metrics; Sigma rules | [docs/operations.md](docs/operations.md) |
+| Signed forensic evidence bundles | [docs/evidence.md](docs/evidence.md) |
+| Read-only MCP server, `blink explain` AI triage (both optional) | [docs/ai-assist.md](docs/ai-assist.md) |
 | Dashboard, API and its security model | [docs/dashboard.md](docs/dashboard.md) |
 | Audit evidence report | [docs/report.md](docs/report.md) |
 | PCI DSS 6.4.3 / 11.6.1 mapping | [docs/pci-mapping.md](docs/pci-mapping.md) |

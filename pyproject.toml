@@ -57,9 +57,9 @@ server = [
 # Microsoft Sentinel sink (Logs Ingestion API).
 sentinel = ["azure-identity>=1.17,<2", "azure-monitor-ingestion>=1.0,<2"]
 # Optional LLM triage summaries (off by default).
-ai = ["anthropic>=0.40"]
+ai = ["anthropic>=2.14,<3"]
 # Read-only MCP server.
-mcp = ["mcp>=1.2,<2"]
+mcp = ["mcp>=2.3,<3"]
 # Stretch: look-alike / clone detection.
 lookalike = ["imagehash>=4.3,<5", "opencv-python-headless>=4.10,<5"]
 # Docs site (mkdocs build --strict).

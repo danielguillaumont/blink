@@ -28,10 +28,13 @@ def register(subparsers: Any) -> None:
         capture,
         collect,
         doctor,
+        evidence,
+        explain,
         init,
         intel,
         inventory,
         lab,
+        mcp,
         ops,
         record,
         report,
@@ -41,7 +44,7 @@ def register(subparsers: Any) -> None:
 
     common = config_parent()
     modules = [init, capture, lab, scan, inventory, ops, serve, collect, intel, report, doctor]
-    modules.append(record)
+    modules += [evidence, explain, mcp, record]
     for module in modules:
         module.add_parser(subparsers, common)
 

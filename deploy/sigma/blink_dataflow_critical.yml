@@ -1,0 +1,30 @@
+title: Blink - Payment data left the checkout page
+id: d6ad0847-5c9d-4bc8-84c8-db3eb0577017
+status: experimental
+description: >-
+  Blink's canary data-flow tracing saw a test card number (or a value derived from it) sent
+  from the payment page to a destination, or a correlated field read and transmission. This is
+  the behaviour of an e-skimmer.
+references:
+  - https://danielguillaumont.github.io/blink/dataflow/
+author: Blink project
+date: 2026-11-29
+tags:
+  - attack.collection
+  - attack.t1056.003
+  - attack.exfiltration
+logsource:
+  product: blink
+  service: alerts
+detection:
+  selection:
+    detector: dataflow
+    severity: critical
+  condition: selection
+fields:
+  - target
+  - subject
+  - title
+falsepositives:
+  - A payment provider's script that is not yet approved in the inventory with its data destination
+level: critical

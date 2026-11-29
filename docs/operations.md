@@ -86,6 +86,21 @@ alerts:
       username_env: BLINK_SMTP_USER
       password_env: BLINK_SMTP_PASSWORD
     - {name: archive, type: jsonl, path: alerts.jsonl, min_severity: info}
+    - name: splunk
+      type: splunk_hec
+      url: https://splunk.example:8088
+      token_env: BLINK_SPLUNK_HEC_TOKEN
+      index: security                 # optional; sourcetype blink:alert
+    - name: elastic
+      type: elastic
+      url: https://es.example:9200
+      api_key_env: BLINK_ELASTIC_API_KEY  # or username_env + password_env
+      index: logs-blink.alerts-default    # data stream; documents are ECS
+    - name: otel
+      type: otlp
+      url: http://127.0.0.1:4318      # an OpenTelemetry Collector (OTLP/HTTP JSON)
+      headers_env: {authorization: BLINK_OTLP_AUTH}
+      ca_file: /etc/ssl/private-ca.pem    # any HTTP sink: a private CA bundle
 ```
 
 - **webhook** posts JSON: `generic` (the `blink.alert.v1` document), `slack` (Block Kit) or
@@ -96,6 +111,23 @@ alerts:
   (`CEF:0|Blink|Blink|<version>|<detector.change_type>|<title>|<0-10>|...`), over UDP or TCP;
   facility 13 (log audit) by default.
 - **jsonl** appends one JSON document per line.
+- **splunk_hec** posts to `/services/collector/event` with `Authorization: Splunk <token>`;
+  the event is the `blink.alert.v1` document, with `time`, `host`, `source`, `sourcetype`
+  and optional `index`.
+- **elastic** sends ECS documents to the `_bulk` API with the `create` op (so data streams
+  work): `@timestamp`, `message`, `event.kind: alert`,
+  `event.category: [web, intrusion_detection]`, `event.severity` (low 21, medium 47, high 73,
+  critical 99), `rule.*`, `observer.*` (vendor Blink), `labels.target` and `labels.profile`,
+  plus the alert's ids, state, detector, change type and subject under `blink.*`. Item-level errors in a `200` bulk response count as a failure
+  and are retried.
+- **otlp** posts OTLP/HTTP JSON logs to `/v1/logs`: `severityNumber` (INFO 9 … FATAL 21),
+  the title as the body, and every alert field as a `blink.<field>` attribute, under
+  `service.name: blink`.
+
+The HTTP sinks always verify TLS. Credentials come only from environment variables and are
+never logged or written to the dead-letter file. Sigma rules for the alerts are in
+[`deploy/sigma/`](https://github.com/danielguillaumont/blink/tree/main/deploy/sigma), with
+field mappings for each sink.
 
 Notifications carry the alert's title, severity, "why it matters", ids and counts. They never
 carry evidence blobs, cookies, headers or form data. After the last retry, a notification is
