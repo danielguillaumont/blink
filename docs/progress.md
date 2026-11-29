@@ -600,3 +600,47 @@ Monitor agent or an OpenTelemetry Collector.
   - The GIF shows the canary run from the script, not the Docker demo. The Docker daemon has
     no harness to hand the lab its per-run canary, so `canary_beacon_base64` there produces
     the script and destination findings but not `dataflow.exfiltration`.
+
+## Phase 22: Real-world validation against a local WooCommerce store
+
+- **Date:** 2026-11-29
+- **PR:** #23
+- **Delivered:**
+  - **`deploy/realworld/`:** a docker-compose stack on 127.0.0.1 only: WordPress 7.1, MariaDB,
+    WP-CLI, plus two nginx origins for an approved CDN script and the inert tamper fixtures.
+    `wpcli provision` installs Storefront 4.6.2 and WooCommerce 11.3.1 (pinned), enables guest
+    checkout, the classic checkout and one virtual product, and is idempotent.
+  - **A test-only payment gateway** (`plugins/blink-test-gateway`): WooCommerce's standard card
+    form (number, expiry, CVC), inputs without `name`, and a `process_payment()` that always
+    refuses. No real gateway, account or API key.
+  - **Tamper scenarios** through an mu-plugin toggled by WP-CLI: `new_third_party_script`,
+    `csp_weakened`, `form_overlay` and `canary_beacon` (the harness's per-scan canary, set as
+    a WordPress option and sent as a constant). The fixture safety rules are enforced by
+    `tests/test_realworld.py`.
+  - **`deploy/realworld/blink.yaml`:** the WooCommerce recipe journey (product → cart →
+    checkout → billing details → payment step, no submit).
+  - **`deploy/realworld/validate.py`:** `--learn 3` baseline, approves the clean inventory
+    (three WooCommerce scripts as card readers), then N scans of the clean store and of every
+    scenario. `--write` regenerates the results in `docs/realworld-validation.md`, `--check`
+    fails on a miss or a false positive.
+  - **CI:** `.github/workflows/realworld.yml`, nightly, on `workflow_dispatch` and on PRs
+    touching the stack or the capture/dataflow code (about 6 minutes, downloads WooCommerce,
+    so not on every PR).
+  - **Blink fixes found by the store (with tests):**
+    - WordPress's emoji loader creates a `blob:` Worker on every page, which made every scan
+      of the untouched store a false positive (high `cloaking.divergence` and
+      `inventory.unapproved`). `blob:` URLs now have their creator's origin and a
+      content-hash identity.
+    - WooCommerce's CVC (`type="tel"`, `autocomplete="off"`) was classified as a phone field.
+      Card-field name rules now run before the `type` fallbacks.
+  - **Docs:** `docs/realworld-validation.md` (results, what broke, limitations), the
+    WooCommerce recipe's "after the first baseline" notes, README line and docs index row.
+- **Acceptance:** every criterion met; see the PR. With `--n 3` on a cold stack: 0 false
+  positives in 3 clean scans; every scenario detected on both profiles in 3/3 scans; scans
+  take a median of 18–20 s each on this desktop (both profiles; 11–15 s on a quieter run); `--learn 3` takes 41–67 s; provisioning a cold stack about 2 minutes.
+- **Known gaps:**
+  - One store, theme and gateway; the block checkout and hosted-field (iframe) gateways are
+    not covered.
+  - The scenarios are Blink's own inert fixtures, so this measures noise robustness on a real
+    stack, not recall against real skimmer families.
+  - Plain http on loopback, so TLS and HSTS posture findings are expected.
