@@ -30,6 +30,7 @@ dependencies = [
     "jinja2>=3.1,<4",
     "tree-sitter>=0.23,<1",
     "tree-sitter-javascript>=0.23,<1",
+    "jsbeautifier>=1.15",
 ]
 
 [project.urls]
@@ -41,7 +42,7 @@ blink = "blink_visual.cli:main"
 
 [project.optional-dependencies]
 # Browser capture (Playwright Chromium). Run `playwright install chromium` after installing.
-capture = ["playwright>=1.49,<2"]
+capture = ["playwright>=1.49,<2", "yara-python>=4.5,<5"]
 # Dashboard, API, scheduler and metrics.
 server = [
     "fastapi>=0.115,<1",
@@ -87,6 +88,7 @@ where = ["src"]
 blink_visual = [
     "lab/assets/*",
     "rules/*.yaml",
+    "rules/yara/*.yar",
     "report/templates/*.html",
     "server/templates/*.html",
     "server/static/*",
@@ -160,7 +162,14 @@ module = [
 ignore_errors = true
 
 [[tool.mypy.overrides]]
-module = ["scipy.*", "skimage.*", "apscheduler.*", "tree_sitter_javascript.*"]
+module = [
+    "scipy.*",
+    "skimage.*",
+    "apscheduler.*",
+    "tree_sitter_javascript.*",
+    "jsbeautifier.*",
+    "yara",
+]
 ignore_missing_imports = true
 
 [tool.bandit]

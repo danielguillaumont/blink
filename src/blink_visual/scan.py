@@ -33,6 +33,7 @@ from .store import Store, utc_now
 REPORT_SCHEMA_VERSION = 2
 
 if TYPE_CHECKING:
+    from .jsanalysis.yara_scan import YaraRules
     from .learn import LearnedTarget
 
 STATUS_OK = "ok"
@@ -234,10 +235,42 @@ def compare_snapshots(
         now=now or datetime.now(UTC),
         inventory=inventory,
         learned=learned,
+        yara=yara_rules(project),
     )
     engine = engine or rule_engine(project)
     graded = engine.grade_all(run_detectors(ctx))
     return sorted(graded, key=lambda f: (-f.severity, f.detector, f.change_type, f.subject))
+
+
+def cloaking_findings(
+    project: Project,
+    store: Store,
+    target: TargetConfig,
+    snapshots: dict[str, Snapshot],
+    engine: RuleEngine,
+    inventory: Inventory | None,
+) -> list[Finding]:
+    """Graded cross-profile divergence findings for one target's snapshots of one run."""
+    from .detect.cloaking import divergence_findings
+    from .learn import canonical_snapshot
+
+    if len(snapshots) < 2:
+        return []
+    learned = project.learned.get(target.name)
+    canonical = {name: canonical_snapshot(s, learned, store) for name, s in snapshots.items()}
+    found = divergence_findings(target, canonical, inventory=inventory)
+    return sorted(engine.grade_all(found), key=lambda f: (-f.severity, f.subject))
+
+
+def yara_rules(project: Project) -> YaraRules | None:
+    """The project's compiled YARA rules; ``None`` when disabled or yara-python is missing."""
+    from .jsanalysis.yara_scan import YaraRules
+
+    config = project.config.yara
+    if not config.enabled:
+        return None
+    dirs = [project.root / d for d in config.rule_dirs]
+    return YaraRules.load(dirs, bundled=config.bundled)
 
 
 def rule_engine(project: Project) -> RuleEngine:
@@ -262,6 +295,7 @@ def scan(
     results: list[TargetResult] = []
     findings: list[Finding] = []
     for target in targets:
+        captured: dict[str, Snapshot] = {}
         for name in _profiles(target, profiles):
             baseline_id = store.baseline_id(target.name, name)
             try:
@@ -283,6 +317,7 @@ def scan(
                 )
                 continue
             store.save_snapshot(current)
+            captured[name] = current
             if baseline_id is None:
                 results.append(
                     TargetResult(
@@ -313,6 +348,7 @@ def scan(
                     target.name, name, STATUS_OK, baseline_id, current.id, None, len(found)
                 )
             )
+        findings.extend(cloaking_findings(project, store, target, captured, engine, inventory))
     finished = datetime.now(UTC)
     report = ScanReport(
         run_id=f"run-{new_snapshot_id(started)}",

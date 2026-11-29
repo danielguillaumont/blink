@@ -10,7 +10,8 @@ Steps, each optional and each recorded when it changed something:
 3. ``atob``: ``atob("…")`` with a literal argument is folded into the decoded string.
 4. ``member_access``: ``obj["name"]`` becomes ``obj.name`` when ``name`` is an identifier.
 5. ``numbers``: hex number literals (``0x1a``) become decimal.
-6. ``rename``: hex identifiers (``_0x3fa2c1``, ``a0_0x9d74``) become short readable names (``_v1``...).
+6. ``rename``: hex identifiers (``_0x3fa2c1``, ``a0_0x9d74``) become short readable names
+   (``_v1``...).
 7. ``beautify``: ``jsbeautifier`` formatting, if it is installed.
 
 The result is shown next to the raw source, never instead of it. It feeds the script diff, the
@@ -24,6 +25,7 @@ import binascii
 import json
 import math
 import re
+from collections import OrderedDict
 from dataclasses import dataclass
 from functools import cache
 from typing import TYPE_CHECKING
@@ -43,10 +45,54 @@ HEX_NAME = re.compile(rb"^(?:[a-z]\d+_|_)0x[0-9a-fA-F]{2,}$")
 HEX_NUMBER = re.compile(rb"^0[xX][0-9a-fA-F]+$")
 IDENTIFIER = re.compile(r"^[A-Za-z_$][A-Za-z0-9_$]*$")
 RESERVED = frozenset(
-    "break case catch class const continue debugger default delete do else export extends "
-    "finally for function if import in instanceof new return super switch this throw try typeof "
-    "var void while with yield let static enum await implements package protected interface "
-    "private public null true false".split()
+    [
+        "break",
+        "case",
+        "catch",
+        "class",
+        "const",
+        "continue",
+        "debugger",
+        "default",
+        "delete",
+        "do",
+        "else",
+        "export",
+        "extends",
+        "finally",
+        "for",
+        "function",
+        "if",
+        "import",
+        "in",
+        "instanceof",
+        "new",
+        "return",
+        "super",
+        "switch",
+        "this",
+        "throw",
+        "try",
+        "typeof",
+        "var",
+        "void",
+        "while",
+        "with",
+        "yield",
+        "let",
+        "static",
+        "enum",
+        "await",
+        "implements",
+        "package",
+        "protected",
+        "interface",
+        "private",
+        "public",
+        "null",
+        "true",
+        "false",
+    ]
 )
 _BRACKET = re.compile(rb"\[[\"']([\w$]+)[\"']\]")
 _ESCAPE = re.compile(r"\\x([0-9a-fA-F]{2})|\\u([0-9a-fA-F]{4})|\\u\{([0-9a-fA-F]{1,6})\}")
@@ -108,7 +154,8 @@ def _string_value(node: Node) -> str | None:
         return None
     body = raw[1:-1]
     try:
-        return json.loads('"' + body.replace('"', '\\"').replace("\\'", "'") + '"')
+        parsed: object = json.loads('"' + body.replace('"', '\\"').replace("\\'", "'") + '"')
+        return parsed if isinstance(parsed, str) else None
     except ValueError:
         decoded = _ESCAPE.sub(_unescape, body)
         return decoded if "\\" not in decoded else None
@@ -156,7 +203,9 @@ def _enclosing_function_name(node: Node) -> bytes | None:
     return None
 
 
-FUNCTION_TYPES = frozenset({"function_expression", "function", "arrow_function", "method_definition"})
+FUNCTION_TYPES = frozenset(
+    {"function_expression", "function", "arrow_function", "method_definition"}
+)
 
 
 def _string_arrays(nodes: list[Node]) -> list[_StringArray]:
@@ -439,7 +488,9 @@ def simplify_member_access(source: bytes) -> bytes:
         if value is None or not IDENTIFIER.match(value) or value in RESERVED:
             continue
         optional = b"?." if b"?." in (node.text or b"")[len(obj.text or b"") :][:3] else b"."
-        edits.append((node.start_byte, node.end_byte, (obj.text or b"") + optional + value.encode()))
+        edits.append(
+            (node.start_byte, node.end_byte, (obj.text or b"") + optional + value.encode())
+        )
     return _apply(source, edits)
 
 
@@ -517,3 +568,19 @@ def deobfuscate(source: str | bytes) -> Deobfuscated:
     if pretty != text:
         steps.append("beautify")
     return Deobfuscated(pretty, tuple(dict.fromkeys(steps)), resolved)
+
+
+_CACHE: OrderedDict[str, Deobfuscated] = OrderedDict()
+CACHE_SIZE = 128
+
+
+def deobfuscate_cached(digest: str, body: bytes) -> Deobfuscated:
+    """``deobfuscate(body)``, memoized by content digest for the life of the process."""
+    if digest in _CACHE:
+        _CACHE.move_to_end(digest)
+        return _CACHE[digest]
+    result = deobfuscate(body)
+    _CACHE[digest] = result
+    while len(_CACHE) > CACHE_SIZE:
+        _CACHE.popitem(last=False)
+    return result

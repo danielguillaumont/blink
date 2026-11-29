@@ -105,6 +105,9 @@ class ProfileConfig(_Model):
     timezone: str = "UTC"
     proxy: ProxyConfig | None = None
     """Optional per-profile proxy (e.g. a regional egress); wins over the target's proxy."""
+    returning_visitor: bool = False
+    """Load the page once before capturing, so the capture carries a returning visitor's
+    cookies and storage (skimmers sometimes activate only on a first or a later visit)."""
 
 
 class VolatileAttribute(_Model):
@@ -336,6 +339,34 @@ def _origin_or_self(value: str, what: str) -> str:
     return value
 
 
+class CloakingConfig(_Model):
+    """Cross-profile divergence: what some profiles get and others don't, in the same run."""
+
+    enabled: bool = True
+    ignore: list[str] = Field(default_factory=list, max_length=200)
+    """Regexes (search) for divergent items that are expected per profile, for example a
+    mobile-only script. Matched against the script key, the destination origin or the form
+    action."""
+
+    @field_validator("ignore")
+    @classmethod
+    def _compiles(cls, value: list[str]) -> list[str]:
+        for pattern in value:
+            try:
+                re.compile(pattern)
+            except re.error as exc:
+                raise ValueError(f"invalid regex {pattern!r}: {exc}") from exc
+        return value
+
+
+class YaraConfig(_Model):
+    enabled: bool = True
+    bundled: bool = True
+    """Use Blink's bundled generic rules."""
+    rule_dirs: list[str] = Field(default_factory=list, max_length=50)
+    """Extra directories of ``*.yar`` / ``*.yara`` files, relative to the project."""
+
+
 class DataflowConfig(_Model):
     """Canary data-flow tracing (Phase 16): watch who reads payment fields and where data goes."""
 
@@ -385,6 +416,8 @@ class TargetConfig(_Model):
     """Set only for a store with a test payment gateway: allows a final ``submit`` step."""
     dataflow: DataflowConfig = Field(default_factory=DataflowConfig)
     """Canary data-flow tracing and payment-field access attribution."""
+    cloaking: CloakingConfig = Field(default_factory=CloakingConfig)
+    """Cross-profile divergence detection (needs two or more profiles)."""
 
     @field_validator("url")
     @classmethod
@@ -408,6 +441,7 @@ class BlinkConfig(_Model):
     learned: str = "blink.learned.yaml"
     """Rules learned by ``blink baseline --learn`` (reviewable, committable)."""
     profiles: dict[Name, ProfileConfig] = Field(default_factory=dict)
+    yara: YaraConfig = Field(default_factory=YaraConfig)
     schedule: ScheduleConfig = Field(default_factory=ScheduleConfig)
     alerts: AlertsConfig = Field(default_factory=AlertsConfig)
     targets: list[TargetConfig] = Field(default_factory=list)

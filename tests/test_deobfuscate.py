@@ -49,7 +49,7 @@ def test_greeting_reads_like_the_original(name):
     result = deobfuscate(_read(name))
     assert "string_array" in result.steps
     assert result.strings_resolved >= 9
-    assert 'console.log(_v' in result.text
+    assert "console.log(_v" in result.text
     assert 'document.title = "Welcome back"' in result.text
     assert 'document.body.classList.add("greeted")' in result.text
     assert 'greet("shopper")' in result.text
