@@ -1,7 +1,8 @@
 """The Reporting API collector: ``POST /r/{target}`` for CSP reports from real browsers.
 
-This is the one Blink component meant to face the internet (behind TLS, see
-``examples/caddy``). Browsers can't authenticate reports, so the abuse controls are:
+Needs the ``[server]`` extra. This is the one Blink component meant to face the internet
+(behind TLS, see ``examples/caddy``). Browsers can't authenticate reports, so the abuse controls
+are:
 
 - a 64 KB body cap, enforced while reading (``Content-Length`` is not trusted);
 - per-IP and per-target token buckets;
@@ -20,16 +21,16 @@ import threading
 import time
 from collections import OrderedDict
 from collections.abc import Callable
-from typing import TYPE_CHECKING, Any
+from typing import Any
+
+from fastapi import FastAPI, Request
+from fastapi.responses import JSONResponse, Response
 
 from ..config import CollectConfig
 from ..project import Project
 from ..store import Store
 from . import MAX_BODY_BYTES, ReportRejected, origin, parse_reports
 from .store import count_dropped, record_reports
-
-if TYPE_CHECKING:
-    from fastapi import FastAPI
 
 MAX_BUCKETS = 10_000
 
@@ -69,9 +70,6 @@ CORS = {
 
 
 def create_collector_app(project: Project, store: Store, *, clock: Any = time.monotonic) -> FastAPI:
-    from fastapi import FastAPI, Request
-    from fastapi.responses import JSONResponse, Response
-
     config: CollectConfig = project.config.collect
     targets = {t.name: t for t in project.config.targets}
     allowed = {name: {origin(t.url), *config.allowed_origins} for name, t in targets.items()}
