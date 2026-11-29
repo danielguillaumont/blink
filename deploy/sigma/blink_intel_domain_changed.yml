@@ -1,0 +1,27 @@
+title: Blink - Third-party domain changed owner
+id: cd6a44ea-fb3d-46d3-a745-6307cb90c942
+status: experimental
+description: >-
+  The registrar, nameservers or registration date of a domain that serves scripts or receives
+  data from a payment page changed since the baseline (the polyfill.io pattern).
+references:
+  - https://danielguillaumont.github.io/blink/threat-intel/
+author: Blink project
+date: 2026-11-29
+tags:
+  - attack.initial_access
+  - attack.t1195.002
+logsource:
+  product: blink
+  service: alerts
+detection:
+  selection:
+    detector: intel
+    change_type: domain_changed
+  condition: selection
+fields:
+  - target
+  - subject
+falsepositives:
+  - A vendor moving its domain to another registrar or DNS provider
+level: high

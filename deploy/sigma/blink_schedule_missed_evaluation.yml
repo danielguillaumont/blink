@@ -1,0 +1,29 @@
+title: Blink - Scheduled payment page evaluation missed
+id: d038edd4-d440-4648-9865-b1f6dd350774
+status: experimental
+description: >-
+  A payment page was not evaluated within its configured interval. PCI DSS 11.6.1 requires
+  the change- and tamper-detection mechanism to run at the defined frequency.
+references:
+  - https://danielguillaumont.github.io/blink/pci-mapping/
+author: Blink project
+date: 2026-11-29
+tags:
+  - attack.defense_evasion
+  - attack.t1562.001
+logsource:
+  product: blink
+  service: alerts
+detection:
+  selection:
+    detector: schedule
+    change_type:
+      - missed_evaluation
+      - capture_failed
+  condition: selection
+fields:
+  - target
+  - subject
+falsepositives:
+  - Planned maintenance of the scanner host
+level: high

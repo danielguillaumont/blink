@@ -1,0 +1,32 @@
+title: Blink - Payment page script content no longer matches its pinned hash
+id: 529607f1-7a21-4093-b771-e9375b4afea7
+status: experimental
+description: >-
+  A script's content differs from its Subresource Integrity value, its approved inventory
+  hash, or what real customers' browsers reported (csp-hash).
+references:
+  - https://danielguillaumont.github.io/blink/detectors/
+author: Blink project
+date: 2026-11-29
+tags:
+  - attack.initial_access
+  - attack.t1195.002
+logsource:
+  product: blink
+  service: alerts
+detection:
+  selection_sri:
+    detector: scripts
+    change_type: sri_mismatch
+  selection_inventory:
+    detector:
+      - inventory
+      - rum
+    change_type: hash_mismatch
+  condition: 1 of selection_*
+fields:
+  - target
+  - subject
+falsepositives:
+  - A vendor release deployed before the inventory was updated
+level: high
