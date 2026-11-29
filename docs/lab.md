@@ -66,7 +66,7 @@ is given. The tests pass the run's canary this way.
 A scan without a harness (the daemon, the Docker demo) hands over its own canary instead: the
 journey of the target `blink init --lab` writes starts with
 `goto: /__lab/canary?pan={{canary.pan}}&next=/checkout`. That endpoint accepts only the same
-`411111` test numbers and only a relative `next`, keeps the number in memory (at most 256 runs),
+`411111` test numbers and a `next` that is one of the lab's own pages, keeps the number in memory (at most 256 runs),
 gives the browser a random `blink_lab_run` cookie (never the number) and redirects. The lab's
 CDN shares the shop's host, so it gets the cookie, and the canary scenarios send that run's
 number as their constant. Each profile's browser has its own cookie, so concurrent scans don't

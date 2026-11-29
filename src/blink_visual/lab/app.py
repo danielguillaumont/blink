@@ -16,7 +16,7 @@ from string import Template
 from typing import Any
 from urllib.parse import urlsplit
 
-from fastapi import FastAPI, HTTPException, Request, WebSocket, WebSocketDisconnect
+from fastapi import FastAPI, HTTPException, Query, Request, WebSocket, WebSocketDisconnect
 from fastapi.responses import (
     HTMLResponse,
     JSONResponse,
@@ -115,6 +115,8 @@ class LabState:
 
 MAX_RUN_CANARIES = 256
 RUN_COOKIE = "blink_lab_run"
+RUN_CANARY_NEXT = ("/checkout", "/shop", "/shop/checkout", "/staging/checkout", "/")
+"""Where ``/__lab/canary`` may send the browser next: the lab's own pages, nothing else."""
 
 
 def check_lab_canary(value: str) -> None:
@@ -426,18 +428,24 @@ def build_shop(state: LabState) -> FastAPI:
         return {"scenario": state.scenario, "scenarios": list(SCENARIOS)}
 
     @app.get("/__lab/canary")
-    def run_canary(pan: str, next: str = "/checkout") -> Response:
+    def run_canary(pan: str, next_path: str = Query("/checkout", alias="next")) -> Response:
         # A journey hands the lab its run's canary: `goto: /__lab/canary?pan={{canary.pan}}`.
-        # Only Luhn-valid 411111 test numbers are accepted, and only relative redirects. The
-        # browser gets a random run token; the CDN's canary fixtures send this run's number as
-        # their constant. Nothing here reads a form field.
-        if not next.startswith("/") or next.startswith("//") or "\\" in next:
-            raise HTTPException(400, "next must be a path on this shop")
+        # Only Luhn-valid 411111 test numbers are accepted, and only redirects to the lab's own
+        # pages. The browser gets a random run token; the CDN's canary fixtures send this run's
+        # number as their constant. Nothing here reads a form field.
+        location = next(
+            (path for path in RUN_CANARY_NEXT if path == next_path),
+            None,  # never echo input
+        )
+        if location is None:
+            raise HTTPException(400, f"next must be one of {', '.join(RUN_CANARY_NEXT)}")
         try:
             token = state.register_run_canary(pan)
         except ValueError as exc:
             raise HTTPException(400, str(exc)) from None
-        response = RedirectResponse(next, status_code=303, headers={"Cache-Control": "no-store"})
+        response = RedirectResponse(
+            location, status_code=303, headers={"Cache-Control": "no-store"}
+        )
         response.set_cookie(RUN_COOKIE, token, httponly=True, samesite="lax")
         return response
 

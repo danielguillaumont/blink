@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import base64
+import re
 from dataclasses import dataclass, field
 
 from blink_visual import dataflow as dataflow_module
@@ -46,7 +47,8 @@ def test_junk_to_one_destination_cannot_crowd_out_the_exfiltration():
     assert [(m.field, m.destination) for m in record.matches] == [("pan", SINK)]
     (note,) = [n for n in record.notes if "not inspected" in n]
     assert f"{MAX_ITEMS + 50 - MAX_PER_DESTINATION} outgoing request(s) not inspected" in note
-    assert "https://shop.example" in note
+    busiest = re.search(r"most to (\S+) \(", note)
+    assert busiest is not None and busiest.group(1) == "https://shop.example", note
 
 
 def test_the_global_cap_is_noted():
