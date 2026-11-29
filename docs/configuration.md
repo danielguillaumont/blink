@@ -39,6 +39,13 @@ intel:                          # threat intel cache, filled by `blink intel upd
   rdap_url: null                # one RDAP server instead of the IANA bootstrap
   host_aliases: {}              # "host[:port]" -> domain, for IP or internal hosts
 
+ai:                             # `blink explain` (the [ai] extra; see ai-assist.md)
+  model: claude-opus-5-5        # Anthropic model id; --model overrides per call
+  effort: medium                # low | medium | high | xhigh | max
+  max_tokens: 8000
+  api_key_env: ANTHROPIC_API_KEY  # the key is read from this environment variable
+  max_diff_lines: 300           # script diff lines sent with a finding
+
 yara:                           # YARA matching of every script (see obfuscation-and-cloaking.md)
   enabled: true
   bundled: true                 # Blink's generic rules

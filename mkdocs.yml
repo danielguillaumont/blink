@@ -60,6 +60,8 @@ nav:
       - Threat intel and provenance: threat-intel.md
       - Inventory (6.4.3): inventory.md
       - Operations and scheduling: operations.md
+      - Forensic evidence bundles: evidence.md
+      - "AI assistance: MCP and explain": ai-assist.md
       - Dashboard and API: dashboard.md
       - Audit report: report.md
       - Sample signed report: sample-report.md
@@ -87,3 +89,4 @@ nav:
           - 0009 Cloaking and YARA: adr/0009-cloaking-run-level-yara-extra.md
           - 0010 Report collector: adr/0010-reporting-collector.md
           - 0011 Intel cache: adr/0011-intel-cache.md
+          - 0012 SIEM sinks, evidence, MCP and explain: adr/0012-siem-evidence-ai.md
