@@ -263,3 +263,36 @@ def test_cdn_and_sink_record_leaked_auth_header_names(state):
     cdn = TestClient(build_cdn(state))
     cdn.get("/lib/widget.js", headers={"X-Lab-Token": "secret-value"})
     assert state.leaked_auth == [f"{state.cdn_origin}/lib/widget.js x-lab-token"]
+
+
+# --- Phase 18: report-only CSP to a loopback collector -------------------------------------
+
+
+def test_lab_reporting_modes(shop, state):
+    assert "content-security-policy-report-only" not in checkout(shop, state, "clean").headers
+    state.set_reporting("http://127.0.0.1:8787/r/lab-checkout", "uri")
+    headers = checkout(shop, state, "clean").headers
+    policy = headers["content-security-policy-report-only"]
+    assert policy.endswith("report-uri http://127.0.0.1:8787/r/lab-checkout")
+    assert "'report-sha256'" in policy and "connect-src 'self'" in policy
+    assert "reporting-endpoints" not in headers
+    state.set_reporting("http://127.0.0.1:8787/r/lab-checkout", "to")
+    headers = checkout(shop, state, "clean").headers
+    assert headers["reporting-endpoints"] == 'blink="http://127.0.0.1:8787/r/lab-checkout"'
+    assert headers["content-security-policy-report-only"].endswith("report-to blink")
+    state.set_reporting(None)
+    assert "content-security-policy-report-only" not in checkout(shop, state, "clean").headers
+
+
+def test_lab_reports_only_to_loopback(shop, state):
+    for endpoint in ("https://reports.example/r/x", "http://10.0.0.1/r/x", "ftp://127.0.0.1/"):
+        with pytest.raises(ValueError, match="loopback"):
+            state.set_reporting(endpoint)
+    with pytest.raises(ValueError, match="report mode"):
+        state.set_reporting(None, "carrier-pigeon")
+    response = shop.post("/__admin/reporting", params={"endpoint": "https://reports.example/"})
+    assert response.status_code == 400
+    ok = shop.post(
+        "/__admin/reporting", params={"endpoint": "http://127.0.0.1:1/r/t", "mode": "both"}
+    )
+    assert ok.json() == {"endpoint": "http://127.0.0.1:1/r/t", "mode": "both"}

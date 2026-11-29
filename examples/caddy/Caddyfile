@@ -1,0 +1,36 @@
+# Caddy in front of `blink collect`: automatic TLS on a public name, the collector on loopback.
+#
+#   blink collect --host 127.0.0.1 --port 8787
+#   caddy run --config examples/caddy/Caddyfile
+#
+# Then set collect.public_url: https://reports.shop.example in blink.yaml and deploy the headers
+# that `blink collect snippet TARGET` prints.
+
+reports.shop.example {
+	# Only the report endpoint and the health check are exposed.
+	@collector path /r/* /healthz
+	handle @collector {
+		request_body {
+			max_size 64KB
+		}
+		reverse_proxy 127.0.0.1:8787 {
+			# The collector rate-limits per client IP and trusts X-Forwarded-For only from
+			# 127.0.0.1, which is this proxy.
+			header_up X-Forwarded-For {remote_host}
+		}
+	}
+	handle {
+		respond 404
+	}
+	header {
+		-Server
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options nosniff
+	}
+	log {
+		# No request bodies are logged; access logs hold IPs, keep them short-lived.
+		output file /var/log/caddy/blink-collect.log {
+			roll_keep_for 168h
+		}
+	}
+}
