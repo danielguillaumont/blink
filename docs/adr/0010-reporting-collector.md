@@ -44,3 +44,32 @@ simulate`. Four details were open.
   threat model.
 - When a future Chromium delivers Reporting API uploads in tests, the xfail tests start
   passing without any code change.
+
+## Amendment (Phase 23, security review)
+
+A review found the abuse controls could be bypassed or turned against the operator. Changes:
+
+- **Retention and quota.** Rows not seen for `collect.window_days` are pruned, in batches of
+  500 on every write, and the quota counts only rows in the window. Before, the quota counted
+  every row ever stored, so it filled for good. Ids in page paths (digit runs, UUIDs, long hex
+  strings and tokens) become `{id}`, so per-order pages such as
+  `/checkout/order-received/1234/` roll up into one tuple. Past the quota, a report whose
+  (kind, directive, origin) is new in the window still goes into a reserve of 10% more rows
+  (at least 10), which is the hard cap. Quota and target rate-limit drops in the window raise
+  a `rum.reports_dropped` finding (medium), so the operator isn't blind without knowing it.
+- **Rate limits per report entry.** A request costs one token per entry (up to 100). Buckets
+  may go up to 100 tokens into debt, so every entry is paid for. Clients are keyed by IPv4
+  address or IPv6 /64. The target bucket is only charged for requests that parse.
+  `X-Forwarded-For` is read by the app itself, only from `collect.trusted_proxies` (default
+  `127.0.0.1`), and uvicorn's proxy-header handling is off.
+- **No blocking I/O on the event loop.** Report writes run in a worker thread. Drop counters
+  are kept in memory and flushed at most every 5 seconds and on shutdown, so readers can lag
+  by that much. A locked store gives `503` (`store_busy`).
+- **Bounded findings.** `rum.hash_mismatch` is one finding per script, with a sample of the
+  reported hashes. Directives must be real CSP directives. Each change type yields at most 50
+  findings per scan, plus one summary finding for the rest. The compliance report lists the
+  top 25 scripts (not in the inventory first) and the top 25 destinations, with a count of
+  the rest.
+- **Normalization and reflection.** Target URLs, `allowed_origins` and reported pages are
+  compared as lowercase origins without default ports. The `415` response no longer echoes
+  the request's content type.

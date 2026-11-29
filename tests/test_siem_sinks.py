@@ -23,6 +23,7 @@ from blink_visual.alerts.siem import (
     ecs_document,
     otlp_logs,
     post,
+    scrub,
 )
 from blink_visual.alerts.sinks import DeliveryError, build_sink
 from blink_visual.config import AlertsConfig, ElasticSink, OtlpSink, SplunkHecSink
@@ -31,6 +32,11 @@ from blink_visual.findings import Finding, Severity
 from blink_visual.store import Store
 
 TOKEN = "11111111-2222-3333-4444-555555555555"  # a fake HEC token, never a real one
+ES_KEY = "ZmFrZS1pZDpmYWtlLWtleQ=="  # base64 "fake-id:fake-key", never a real key
+OTEL_TOKEN = "Bearer fake-otel-token-0000"
+ECHO_AUTH = "echo-auth"
+"""A reply body that makes the fake service echo the request's credentials back, like a
+misbehaving proxy or a verbose error page."""
 SIGMA = Path(__file__).parents[1] / "deploy" / "sigma"
 
 
@@ -49,13 +55,28 @@ class FakeService(BaseHTTPRequestHandler):
                 "body": self.rfile.read(length),
             }
         )
-        status, body = type(self).replies.pop(0) if type(self).replies else (200, {})
+        reply = type(self).replies.pop(0) if type(self).replies else (200, {})
+        status, body, extra = (*reply, {}) if len(reply) == 2 else reply
+        if body == ECHO_AUTH:
+            echoed = f"rejected credentials: {self.headers.get('Authorization')}"
+            body = {"text": echoed, "code": 4, "error": {"reason": echoed}}
         raw = body if isinstance(body, bytes) else json.dumps(body).encode()
         self.send_response(status)
         self.send_header("Content-Type", "application/json")
         self.send_header("Content-Length", str(len(raw)))
+        for name, value in extra.items():
+            self.send_header(name, value)
         self.end_headers()
         self.wfile.write(raw)
+
+    def do_GET(self):  # only reached if a redirect were followed
+        type(self).requests.append(
+            {"path": self.path, "headers": dict(self.headers), "body": b"", "method": "GET"}
+        )
+        self.send_response(200)
+        self.send_header("Content-Length", "2")
+        self.end_headers()
+        self.wfile.write(b"{}")
 
     def log_message(self, *args):
         pass
@@ -132,6 +153,46 @@ def test_splunk_hec_errors(service, notification, monkeypatch):
         _splunk(url).send(notification)
     with pytest.raises(DeliveryError, match="code 10"):
         _splunk(url).send(notification)
+
+
+def test_credentials_need_https_except_to_loopback(monkeypatch):
+    for url in ("http://splunk.example:8088", "http://10.0.0.5:8088"):
+        with pytest.raises(ConfigError, match="https"):
+            _splunk(url)
+        with pytest.raises(ConfigError, match="https"):
+            ElasticSender(ElasticSink(name="e", type="elastic", url=url), version="2")
+        with pytest.raises(ConfigError, match="https"):
+            OtlpSender(OtlpSink(name="o", type="otlp", url=url), version="2")
+    for url in ("https://splunk.example:8088", "http://127.0.0.1:8088", "http://localhost:1"):
+        assert _splunk(url).name == "splunk"
+    with pytest.raises(ConfigError, match="https"):
+        post("http://splunk.example/x", b"", {}, timeout=1)
+
+
+def test_redirects_are_not_followed(service, notification, monkeypatch):
+    handler, url = service
+    monkeypatch.setenv("BLINK_HEC", TOKEN)
+    for code in (301, 302, 303, 307, 308):
+        handler.replies.append((code, {}, {"Location": f"{url}/elsewhere"}))
+        with pytest.raises(DeliveryError, match=f"HTTP {code}: .*redirect"):
+            _splunk(url).send(notification)
+    # Nothing (and so no Authorization header) went to the redirect target.
+    assert [r["path"] for r in handler.requests] == ["/services/collector/event"] * 5
+
+
+def test_a_non_json_success_is_not_a_delivery(service, notification, monkeypatch):
+    handler, url = service
+    monkeypatch.setenv("BLINK_HEC", TOKEN)
+    handler.replies += [(200, b"<html>captive portal</html>"), (200, b"")]
+    with pytest.raises(DeliveryError, match="non-JSON"):
+        _splunk(url).send(notification)
+    with pytest.raises(DeliveryError, match="empty response"):
+        _splunk(url).send(notification)  # HEC always answers with a JSON object
+    otlp = OtlpSender(OtlpSink(name="otel", type="otlp", url=url), version="2.5.0")
+    handler.replies += [(200, b"<html>login</html>"), (200, b"")]
+    with pytest.raises(DeliveryError, match="non-JSON"):
+        otlp.send(notification)
+    otlp.send(notification)  # an empty body is a valid OTLP/HTTP success
 
 
 # -- Elastic --------------------------------------------------------------------------------------
@@ -246,8 +307,8 @@ def test_otlp_contract(service, notification, monkeypatch):
 def _senders(url: str) -> list[tuple[Any, Any]]:
     configs = [
         SplunkHecSink(name="splunk", type="splunk_hec", url=url, token_env="BLINK_HEC"),
-        ElasticSink(name="es", type="elastic", url=url),
-        OtlpSink(name="otel", type="otlp", url=url),
+        ElasticSink(name="es", type="elastic", url=url, api_key_env="BLINK_ES_KEY"),
+        OtlpSink(name="otel", type="otlp", url=url, headers_env={"Authorization": "BLINK_OTEL"}),
     ]
     return [(c, build_sink(c, base=Path("."), version="2.5.0")) for c in configs]
 
@@ -256,6 +317,8 @@ def _senders(url: str) -> list[tuple[Any, Any]]:
 def test_retry_then_delivered(service, store, notification, monkeypatch, index):
     handler, url = service
     monkeypatch.setenv("BLINK_HEC", TOKEN)
+    monkeypatch.setenv("BLINK_ES_KEY", ES_KEY)
+    monkeypatch.setenv("BLINK_OTEL", OTEL_TOKEN)
     ok = [(200, {"code": 0}), (200, {"errors": False, "items": []}), (200, {})][index]
     handler.replies += [(503, {"text": "busy"}), (502, b"bad gateway"), ok]
     sleeps: list[float] = []
@@ -273,21 +336,42 @@ def test_retry_then_delivered(service, store, notification, monkeypatch, index):
 
 @pytest.mark.parametrize("index", [0, 1, 2], ids=["splunk_hec", "elastic", "otlp"])
 def test_dead_letter_without_secrets(service, store, notification, monkeypatch, index):
+    """The service echoes the credentials back in its error body (a verbose proxy): they must
+    not reach the dead-letter file, the ledger or the log."""
     handler, url = service
     monkeypatch.setenv("BLINK_HEC", TOKEN)
-    handler.replies += [(500, {"text": "down"})] * 3
+    monkeypatch.setenv("BLINK_ES_KEY", ES_KEY)
+    monkeypatch.setenv("BLINK_OTEL", OTEL_TOKEN)
+    handler.replies += [(500, ECHO_AUTH)] * 3
+    logged: list[dict[str, Any]] = []
     dispatcher = Dispatcher(
-        store, AlertsConfig(retries=2, backoff="1s"), [_senders(url)[index]], sleep=lambda _: None
+        store,
+        AlertsConfig(retries=2, backoff="1s"),
+        [_senders(url)[index]],
+        sleep=lambda _: None,
+        log=lambda event, **kw: logged.append({"event": event, **kw}),
     )
     (result,) = dispatcher.dispatch([notification])
     assert not result.delivered and result.attempts == 3
     assert "HTTP 500" in (result.error or "")
+    sent = handler.requests[0]["headers"]["Authorization"]
+    assert sent in (f"Splunk {TOKEN}", f"ApiKey {ES_KEY}", OTEL_TOKEN)  # the echo is real
+    assert "rejected credentials: [redacted]" in (result.error or "")
     text = dispatcher.dead_letter_path.read_text("utf-8")
     record = json.loads(text)
     assert record["notification"]["alert_id"] == notification.alert.id
-    assert TOKEN not in text
     (ledgered,) = store.ledger.records({"alert.dead_letter"})
     assert ledgered.payload["sink"] == ["splunk", "es", "otel"][index]
+    everything = text + json.dumps(ledgered.payload) + json.dumps(logged) + (result.error or "")
+    for secret in (TOKEN, ES_KEY, "fake-key", "fake-otel-token-0000"):
+        assert secret not in everything, secret
+
+
+def test_service_error_text_is_bounded_and_scrubbed():
+    long = "x" * 1000 + "\n\r\x1b[31m"
+    assert len(scrub(long, [])) <= 203
+    assert "\x1b" not in scrub(long, [])
+    assert scrub("bad Splunk abcd-1234 here", ["abcd-1234"]) == "bad Splunk [redacted] here"
 
 
 def test_unreachable_service_is_a_delivery_error(notification, monkeypatch):

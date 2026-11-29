@@ -107,6 +107,68 @@ def test_cdn_and_sink(state):
     assert sink.post("/pay").status_code == 200
 
 
+def test_a_journey_hands_the_lab_its_run_canary(state):
+    from blink_visual.canary import Canary
+    from blink_visual.lab.app import MAX_RUN_CANARIES, RUN_COOKIE
+
+    shop = TestClient(build_shop(state))
+
+    def beacon(token=None):
+        cdn = TestClient(build_cdn(state))
+        if token is not None:
+            cdn.cookies.set(RUN_COOKIE, token)
+        return cdn.get("/lib/beacon.js").text
+
+    state.set_scenario("canary_beacon_base64")
+    pan = Canary.generate().pan
+    reply = shop.get(f"/__lab/canary?pan={pan}&next=/checkout", follow_redirects=False)
+    assert reply.status_code == 303 and reply.headers["location"] == "/checkout"
+    token = reply.cookies[RUN_COOKIE]
+    assert pan not in token and pan not in reply.headers["set-cookie"]
+    # The CDN shares the shop's host, so the browser sends it the run cookie.
+    assert pan in beacon(token)
+    # Another browser (another profile, another scan) keeps its own number or the default.
+    assert pan not in beacon()
+    assert state.canary in beacon("unknown")
+    other = Canary.generate().pan
+    second = shop.get(f"/__lab/canary?pan={other}", follow_redirects=False).cookies[RUN_COOKIE]
+    assert other in beacon(second)
+    assert pan in beacon(token)
+    for _ in range(MAX_RUN_CANARIES + 5):
+        state.register_run_canary(Canary.generate().pan)
+    assert len(state.run_canaries) == MAX_RUN_CANARIES
+
+
+@pytest.mark.parametrize(
+    "query",
+    [
+        "pan=4242424242424242",  # a real test-range number, not a Blink canary
+        "pan=4111110000000001",  # not Luhn-valid
+        "pan=abc",
+        "pan={pan}&next=https://evil.example/",
+        "pan={pan}&next=//evil.example/",
+        "pan={pan}&next=/%5Cevil.example",  # a backslash, as browsers treat it like /
+    ],
+)
+def test_the_run_canary_endpoint_rejects_anything_else(shop, state, query):
+    from blink_visual.canary import Canary
+
+    reply = shop.get("/__lab/canary?" + query.format(pan=Canary.generate().pan))
+    assert reply.status_code == 400
+    assert state.run_canaries == {}
+
+
+def test_init_lab_target_hands_over_the_canary():
+    from blink_visual.config import TargetConfig
+    from blink_visual.lab import lab_demo_target
+
+    target = TargetConfig.model_validate(lab_demo_target("http://127.0.0.1:8780"))
+    assert target.url == "http://127.0.0.1:8780/checkout"
+    assert target.dataflow.enabled
+    assert target.journey[0].url == "/__lab/canary?pan={{canary.pan}}&next=/checkout"
+    assert not target.test_mode
+
+
 def test_every_scenario_renders(shop, state):
     for name in SCENARIOS:
         assert checkout(shop, state, name).status_code == 200

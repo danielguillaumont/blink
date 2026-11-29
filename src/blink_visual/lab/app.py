@@ -9,13 +9,14 @@ from __future__ import annotations
 import base64
 import secrets
 import threading
+from collections import OrderedDict
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from string import Template
 from typing import Any
 from urllib.parse import urlsplit
 
-from fastapi import FastAPI, HTTPException, Request, WebSocket, WebSocketDisconnect
+from fastapi import FastAPI, HTTPException, Query, Request, WebSocket, WebSocketDisconnect
 from fastapi.responses import (
     HTMLResponse,
     JSONResponse,
@@ -71,6 +72,9 @@ class LabState:
     """A loopback ``blink collect`` endpoint the checkout's report-only CSP reports to."""
     report_mode: str = "uri"
     """``uri`` (legacy report-uri), ``to`` (Reporting API) or ``both``."""
+    run_canaries: OrderedDict[str, str] = field(default_factory=OrderedDict, repr=False)
+    """Per-run canaries handed over by a journey (``GET /__lab/canary``): random run token ->
+    test card number. Bounded; the token, never the number, is what the browser holds."""
     _lock: threading.Lock = field(default_factory=threading.Lock, repr=False)
 
     def set_reporting(self, endpoint: str | None, mode: str = "uri") -> None:
@@ -92,6 +96,27 @@ class LabState:
         with self._lock:
             self.scenario = name
             self.canary = canary or DEFAULT_LAB_CANARY
+
+    def register_run_canary(self, canary: str) -> str:
+        """Remember ``canary`` for one scan's browser session; returns the session's token."""
+        check_lab_canary(canary)
+        token = secrets.token_urlsafe(16)
+        with self._lock:
+            self.run_canaries[token] = canary
+            while len(self.run_canaries) > MAX_RUN_CANARIES:
+                self.run_canaries.popitem(last=False)
+        return token
+
+    def canary_for(self, token: str | None) -> str:
+        """The canary of the run holding ``token``, else the harness-set (or default) one."""
+        with self._lock:
+            return self.run_canaries.get(token or "", self.canary)
+
+
+MAX_RUN_CANARIES = 256
+RUN_COOKIE = "blink_lab_run"
+RUN_CANARY_NEXT = ("/checkout", "/shop", "/shop/checkout", "/staging/checkout", "/")
+"""Where ``/__lab/canary`` may send the browser next: the lab's own pages, nothing else."""
 
 
 def check_lab_canary(value: str) -> None:
@@ -402,6 +427,28 @@ def build_shop(state: LabState) -> FastAPI:
             raise HTTPException(400, str(exc)) from None
         return {"scenario": state.scenario, "scenarios": list(SCENARIOS)}
 
+    @app.get("/__lab/canary")
+    def run_canary(pan: str, next_path: str = Query("/checkout", alias="next")) -> Response:
+        # A journey hands the lab its run's canary: `goto: /__lab/canary?pan={{canary.pan}}`.
+        # Only Luhn-valid 411111 test numbers are accepted, and only redirects to the lab's own
+        # pages. The browser gets a random run token; the CDN's canary fixtures send this run's
+        # number as their constant. Nothing here reads a form field.
+        location = next(
+            (path for path in RUN_CANARY_NEXT if path == next_path),
+            None,  # never echo input
+        )
+        if location is None:
+            raise HTTPException(400, f"next must be one of {', '.join(RUN_CANARY_NEXT)}")
+        try:
+            token = state.register_run_canary(pan)
+        except ValueError as exc:
+            raise HTTPException(400, str(exc)) from None
+        response = RedirectResponse(
+            location, status_code=303, headers={"Cache-Control": "no-store"}
+        )
+        response.set_cookie(RUN_COOKIE, token, httponly=True, samesite="lax")
+        return response
+
     @app.get("/__admin/rdap/domain/{name}")
     def rdap_domain(name: str) -> JSONResponse:
         # A simulated registry (RDAP, RFC 9083) for `blink intel update` in the lab only.
@@ -474,12 +521,16 @@ def build_cdn(state: LabState) -> FastAPI:
         return _js(asset("analytics.js"), cors=True)
 
     @app.get("/lib/{name}.js")
-    def dataflow_fixture(name: str) -> Response:
+    def dataflow_fixture(name: str, request: Request) -> Response:
         if name not in {"reader", "ping", "beacon", "socket", "cloaked", "obfuscated"}:
             raise HTTPException(404)
         sink_ws = "ws" + state.sink_origin.removeprefix("http")
         script = Template(asset(f"{name}.js")).safe_substitute(
-            sink=state.sink_origin, sink_ws=sink_ws, constant=state.canary
+            sink=state.sink_origin,
+            sink_ws=sink_ws,
+            # The lab and its CDN share a host (only the port differs), so the shop's run cookie
+            # reaches the CDN: each scan's browser gets its own canary as the constant.
+            constant=state.canary_for(request.cookies.get(RUN_COOKIE)),
         )
         return _js(script, cors=True)
 

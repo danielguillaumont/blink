@@ -73,6 +73,7 @@ nav:
   - Results:
       - Benchmarks: benchmarks.md
       - "Real-world validation: WooCommerce": realworld-validation.md
+      - "Fresh-eyes review (Nov 2026)": review-2026-11.md
       - Case study: case-study.md
   - Compliance and security:
       - PCI DSS mapping: pci-mapping.md

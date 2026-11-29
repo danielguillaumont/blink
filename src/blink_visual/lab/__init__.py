@@ -13,6 +13,7 @@ __all__ = [
     "DEFAULT_SCENARIO",
     "SCENARIOS",
     "Scenario",
+    "lab_demo_target",
     "lab_intel",
     "lab_target",
     "scenario_names",
@@ -39,6 +40,22 @@ def lab_target(checkout_url: str, *, name: str = "lab-checkout") -> dict[str, An
             "volatile_text": [".timestamp", ".promo"],
         },
     }
+
+
+def lab_demo_target(shop_origin: str, *, name: str = "lab-checkout") -> dict[str, Any]:
+    """The lab checkout with data-flow tracing, as ``blink init --lab`` writes it.
+
+    The journey's first step hands the lab this scan's canary (``/__lab/canary``), so the canary
+    scenarios send the very card number Blink types into the form, and a daemon (no test harness)
+    still gets the critical ``dataflow.exfiltration`` finding end to end.
+    """
+    target = lab_target(f"{shop_origin.rstrip('/')}/checkout", name=name)
+    target["dataflow"] = {"enabled": True}
+    target["journey"] = [
+        {"goto": "/__lab/canary?pan={{canary.pan}}&next=/checkout"},
+        {"wait_for": "#checkout-form"},
+    ]
+    return target
 
 
 def lab_intel(shop_origin: str, cdn_origin: str) -> dict[str, Any]:

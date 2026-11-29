@@ -10,7 +10,11 @@ are matched against the run's canary in Python and then discarded.
   ``WebSocket.send``, the ``src`` setters (and ``setAttribute('src')``) of images and scripts,
   ``HTMLFormElement.submit``, ``postMessage`` and ``EventSource`` record outgoing calls.
 - The calling scripts come from ``new Error().stack`` (the distinct script URLs on the stack,
-  innermost first). ``eval``'d code is attributed to the script that evaluated it.
+  innermost first). ``eval``'d code is attributed to the script that evaluated it. The hooks
+  use the original ``Error`` and, while they take the stack, reset ``Error.stackTraceLimit``
+  and ``Error.prepareStackTrace``, so a page can't hide or forge its frames by setting them.
+  If the page has locked those properties, the call is recorded with no scripts (unattributed,
+  which the detector never treats as authorized).
 
 The log lives behind a per-capture random property name. A page could still find the hooks
 (any instrumentation can be detected); the network layer is the ground truth for canary
@@ -107,8 +111,38 @@ HOOKS_JS = r"""
   const sends = new Map();
   const kinds = new WeakMap();
   const frameUrl = () => { try { return location.href.split(/[?#]/)[0]; } catch (e) { return ''; } };
+  const NativeError = Error;
+  const ownDesc = Object.getOwnPropertyDescriptor;
+  const defineProp = Object.defineProperty;
+  // The stack text with the page's stackTraceLimit / prepareStackTrace set aside; null when
+  // the page locked them (then the frames can't be trusted).
+  const rawStack = () => {
+    const saved = [ownDesc(NativeError, 'stackTraceLimit'), ownDesc(NativeError, 'prepareStackTrace')];
+    let text = null;
+    try {
+      NativeError.stackTraceLimit = 30;
+      NativeError.prepareStackTrace = undefined;
+      if (NativeError.stackTraceLimit === 30 && NativeError.prepareStackTrace === undefined) {
+        const stack = (new NativeError()).stack;
+        text = typeof stack === 'string' ? stack : null;
+      }
+    } catch (e) {
+      text = null;
+    } finally {
+      const names = ['stackTraceLimit', 'prepareStackTrace'];
+      for (let i = 0; i < 2; i++) {
+        try {
+          if (saved[i]) defineProp(NativeError, names[i], saved[i]);
+          else delete NativeError[names[i]];
+        } catch (e) { /* locked: leave it */ }
+      }
+    }
+    return text;
+  };
   const callers = () => {
-    const stack = String((new Error()).stack || '').split('\n').slice(1);
+    const raw = rawStack();
+    if (raw === null) return {urls: [], evaluated: false};
+    const stack = raw.split('\n').slice(1);
     const urls = [];
     let evaluated = false;
     for (const line of stack) {

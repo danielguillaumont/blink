@@ -40,8 +40,10 @@ def collecting(lab, tmp_path):
     lab.set_scenario("clean")
 
 
-def _visit(capturer, url: str, *, args: tuple[str, ...] = ()) -> None:
-    """A customer's visit: a plain browser page, not a Blink capture."""
+def _visit(capturer, url: str, *, args: tuple[str, ...] = (), hold_ms: int = 500) -> None:
+    """A customer's visit: a plain browser page, not a Blink capture. With ``args``, a separate
+    browser; it stays on the page for ``hold_ms``, then navigates away and closes the page, which
+    gives queued reports every chance to be flushed."""
     if args:
         from playwright.sync_api import sync_playwright
 
@@ -49,7 +51,10 @@ def _visit(capturer, url: str, *, args: tuple[str, ...] = ()) -> None:
             browser = p.chromium.launch(args=list(args))
             page = browser.new_page()
             page.goto(url, wait_until="load")
-            page.wait_for_timeout(500)
+            page.wait_for_timeout(hold_ms)
+            page.goto("about:blank")
+            page.wait_for_timeout(1000)
+            page.close()
             browser.close()
         return
     context = capturer.browser.new_context()
@@ -107,30 +112,70 @@ def test_real_browser_reports_become_findings(lab, capturer, collecting):
     assert "Real-user telemetry" in html and sink in html
 
 
-@pytest.mark.xfail(
-    reason="the bundled headless Chromium did not deliver Reporting API (report-to) uploads "
-    "within the test budget, even with --short-reporting-delay; legacy report-uri is covered",
-    strict=False,
+# Reporting API (report-to) uploads. Retried in Phase 23 (docs/review-2026-11.md): through CDP
+# (Network.enableReportingApi) the bundled Chromium 159 *generates* csp-violation and csp-hash
+# reports for the lab's Reporting-Endpoints header, then cycles them between Queued and
+# Pending with zero completed attempts and never sends a request, not even a CORS preflight.
+# That held in every combination tried: headless shell, new headless (channel="chromium") and
+# headed; --short-reporting-delay; 8 s holds, navigating away and closing the page; http and
+# self-signed https endpoints; same-origin and cross-origin endpoints; Reporting-Endpoints and
+# the older Report-To header; an http and an https document. Headed mode under xvfb therefore
+# can't help, so delivery stays xfail and test_chromium_generates_reporting_api_reports covers
+# everything up to the upload.
+DELIVERY_XFAIL = (
+    "Chromium 159 queues Reporting API reports but never uploads them in this environment "
+    "(any headless or headed mode, http or https, same- or cross-origin); see "
+    "docs/review-2026-11.md. Legacy report-uri delivery and both formats' parsing are covered"
 )
+
+
+@pytest.mark.xfail(reason=DELIVERY_XFAIL, strict=False)
 def test_reporting_api_delivery(lab, capturer, collecting):
     _project, store, target, collector = collecting
     lab.set_reporting(collector.endpoint(target.name), "to")
     lab.set_scenario("new_beacon_destination")
-    _visit(capturer, lab.checkout_url, args=("--short-reporting-delay",))
+    _visit(capturer, lab.checkout_url, args=("--short-reporting-delay",), hold_ms=8000)
     assert _wait_for(store, target.name, "csp-violation", 15)
 
 
-@pytest.mark.xfail(
-    reason="csp-hash reports ('report-sha256') need Reporting API delivery and a Chromium that "
-    "implements CSP hash reporting; not emitted by the bundled Chromium in this environment",
-    strict=False,
-)
+@pytest.mark.xfail(reason=DELIVERY_XFAIL, strict=False)
 def test_csp_hash_reports(lab, capturer, collecting):
     _project, store, target, collector = collecting
     lab.set_reporting(collector.endpoint(target.name), "to")
-    _visit(capturer, lab.checkout_url, args=("--short-reporting-delay",))
+    _visit(capturer, lab.checkout_url, args=("--short-reporting-delay",), hold_ms=8000)
     rows = _wait_for(store, target.name, "csp-hash", 15)
     assert any(r["source"].endswith("/static/app.js") for r in rows)
+
+
+def test_chromium_generates_reporting_api_reports(lab, capturer, collecting):
+    """The lab's Reporting-Endpoints + report-to policy makes Chromium queue both report types
+    for the collector's endpoint group (what the delivery tests above can't observe)."""
+    _project, _store, target, collector = collecting
+    lab.set_reporting(collector.endpoint(target.name), "to")
+    lab.set_scenario("new_beacon_destination")
+    context = capturer.browser.new_context()
+    reports: list[dict] = []
+    try:
+        page = context.new_page()
+        cdp = context.new_cdp_session(page)
+        cdp.on("Network.reportingApiReportAdded", lambda event: reports.append(event["report"]))
+        cdp.send("Network.enable")
+        cdp.send("Network.enableReportingApi", {"enable": True})
+        page.goto(lab.checkout_url, wait_until="load")
+        deadline = time.monotonic() + 10
+        while time.monotonic() < deadline and {"csp-violation", "csp-hash"} - {
+            r["type"] for r in reports
+        }:
+            page.wait_for_timeout(250)
+    finally:
+        context.close()
+    assert {r["type"] for r in reports} >= {"csp-violation", "csp-hash"}, reports
+    assert {r["destination"] for r in reports} == {"blink"}
+    violation = next(r for r in reports if r["type"] == "csp-violation")
+    assert violation["body"]["effectiveDirective"] == "connect-src"
+    assert violation["initiatorUrl"] == lab.checkout_url
+    hashes = [r["body"] for r in reports if r["type"] == "csp-hash"]
+    assert any(str(h.get("hash", "")).startswith("sha256-") for h in hashes), hashes
 
 
 def test_csp_simulate_catches_a_blocked_inline_script(clean_lab, capturer, tmp_path, capsys):

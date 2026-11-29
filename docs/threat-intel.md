@@ -33,14 +33,26 @@ During a scan, every external script's SHA-256 is looked up:
 - **Known file.** The script is, byte for byte, a published file. Other findings for that
   script gain `library` and `library_version` attributes, and the version is checked against
   OSV.
-- **`intel.provenance_mismatch` (high).** The URL names a fingerprinted version (for example
-  `/npm/jquery@3.7.1/...`, `/ajax/libs/jquery/3.7.1/...` or `jquery-3.7.1.min.js`), but the
-  content matches no file published for that version. This is how skimmers hide: they append
-  code to a well-known library file. Scripts you approved in the inventory with this exact
-  content pinned are exempt, such as a deliberately patched build.
+- **`intel.provenance_mismatch`.** The URL names a fingerprinted version, but the content is
+  not a file published for that version. This is how skimmers hide: they append code to a
+  well-known library file. The `basis` attribute says what the verdict rests on, and the
+  default rules grade it from that:
 
-There's no verdict when the URL names no version, or a version outside the fingerprinted
-window (`versions`, default 40 per library).
+  | `basis` | When | Severity |
+  |---|---|---|
+  | `content` | the bytes are a published file of a *different* release, for example jQuery 3.4.1 served as `/npm/jquery@3.7.1/...` (a downgrade to a vulnerable version) | high |
+  | `path` | a CDN-style path names the release (`/npm/jquery@3.7.1/...`, `/jquery@3.7.1/...`, `/ajax/libs/jquery/3.7.1/...`), the release publishes a file of that name, and the content matches none of its files | high |
+  | `filename` | only the file name names the release (`jquery-3.7.1.min.js`, as on code.jquery.com or a self-hosted copy) and the content matches nothing | medium |
+
+  The file-name basis is graded lower because self-hosted copies are often rebuilt or
+  re-minified under the upstream name. Scripts you approved in the inventory with this exact
+  content pinned are exempt from all three, such as a deliberately patched build.
+
+There's no verdict when the URL names no version, a version outside the fingerprinted window
+(`versions`, default 40 per library), or, for a path claim, a file name the release doesn't
+publish. jsDelivr generates `.min.js` copies of unminified files on request, and cdnjs builds
+its own. Their bytes can't be compared with anything published, so they get no verdict
+rather than a false one.
 
 ```yaml
 intel:
@@ -53,7 +65,9 @@ intel:
 
 `update` asks OSV.dev (`querybatch`) about every fingerprinted `library@version` and caches the
 advisories (summary, CVE aliases, GitHub severity, fixed versions). Results are re-checked
-every `refresh_days` (default 7). A script identified as a vulnerable version gives
+every `refresh_days` (default 7). If one advisory of a version can't be fetched, that version
+isn't marked as checked. The next `update` retries it, so an advisory is never silently
+missing until the next refresh. A script identified as a vulnerable version gives
 `intel.vulnerable_library`:
 
 | Worst advisory severity | Finding severity |
@@ -108,9 +122,14 @@ blink intel import misp-event.json --replace           # MISP event or /events/r
 
 The importer recognizes:
 
-- domains, which also match subdomains;
-- IP addresses;
-- URLs, matched on scheme, host and path;
+- domains, which also match subdomains (`evil.example` matches `cdn.evil.example`, not
+  `notevil.example`); a public suffix such as `co.uk` or a bare TLD is skipped, since it
+  would match every site under it;
+- IP addresses, IPv4 and IPv6;
+- URLs, matched on scheme, host and path. Both sides are normalized the same way: lower-case
+  host, no trailing dot (`evil.example.` is `evil.example`), no default port, IPv6 hosts in
+  brackets, no query or fragment. A URL with an invalid port is skipped and counted, and the
+  rest of the file still imports;
 - SHA-256 hashes, as hex or `sha256-` SRI;
 - SHA-384 hashes, as hex or SRI.
 
@@ -143,9 +162,11 @@ Point `rdap_url` at an internal mirror if that matters to you.
 
 ## Limitations
 
-- Fingerprints cover the configured libraries, the files jsDelivr serves for them, and the
-  newest versions only. Self-hosted builds, bundles and minified copies made with different
-  tools match nothing. That's expected: such files get no verdict rather than a false one.
+- Fingerprints cover the configured libraries, the files jsDelivr lists for them, and the
+  newest versions only. Bundles, and self-hosted builds whose URL names no version, match
+  nothing and get no verdict. A self-hosted copy named like the upstream file
+  (`jquery-3.7.1.min.js`) but rebuilt or re-minified *does* get a medium `provenance_mismatch`
+  (`basis: filename`). Approve it in the inventory with its hash pinned, or rename it.
 - The registrable domain comes from a short built-in list of multi-label suffixes (`co.uk`,
   `com.au`, …), not the full Public Suffix List.
 - RDAP data varies by registry. Some ccTLDs have no RDAP service; those domains are reported

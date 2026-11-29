@@ -51,11 +51,9 @@ def add_parser(subparsers: Any, common: argparse.ArgumentParser) -> None:
 def build_config(args: argparse.Namespace) -> dict[str, Any]:
     targets: list[dict[str, Any]] = []
     if args.lab:
-        from ..lab import lab_target
+        from ..lab import lab_demo_target
 
-        targets.append(
-            {**lab_target("http://127.0.0.1:8780/checkout"), "dataflow": {"enabled": True}}
-        )
+        targets.append(lab_demo_target("http://127.0.0.1:8780"))
     elif args.url:
         targets.append(
             {

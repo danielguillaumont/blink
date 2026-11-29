@@ -86,11 +86,13 @@ def update_vulns(
             errors.append("osv: querybatch returned an unexpected number of results")
             return checked_count, fetched
         for (library, version), result in zip(chunk, results, strict=True):
+            vulns = result.get("vulns") if isinstance(result, dict) else None
             ids = [
                 v["id"]
-                for v in (result or {}).get("vulns", []) or []
+                for v in (vulns if isinstance(vulns, list) else [])
                 if isinstance(v, dict) and isinstance(v.get("id"), str)
             ]
+            incomplete = False
             for osv_id in ids:
                 if intel.has_vuln_detail(osv_id):
                     continue
@@ -98,10 +100,18 @@ def update_vulns(
                     parsed = parse_vuln(fetcher.get_json(f"{base}/vulns/{osv_id}"))
                 except IntelFetchError as exc:
                     errors.append(f"osv: {osv_id}: {exc}")
+                    incomplete = True
                     continue
                 if parsed is not None:
                     intel.add_vuln_detail(*parsed)
                     fetched += 1
-            intel.set_vulns(library, version, [i for i in ids if intel.has_vuln_detail(i)])
+                else:
+                    errors.append(f"osv: {osv_id}: unreadable advisory")
+                    incomplete = True
+            if incomplete:
+                # Leave the version due (and its previous results in place) so the next
+                # update retries; marking it checked would hide the advisory for refresh_days.
+                continue
+            intel.set_vulns(library, version, ids)
             checked_count += 1
     return checked_count, fetched

@@ -3,9 +3,9 @@
 Status of each phase in [`BUILD_PLAN.md`](https://github.com/danielguillaumont/blink/blob/main/BUILD_PLAN.md)
 (v2.0, Phases 0–7) and
 [`BUILD_PLAN_2X.md`](https://github.com/danielguillaumont/blink/blob/main/BUILD_PLAN_2X.md)
-(v2.x, Phases 13–21). One branch and one PR per phase.
+(v2.x, Phases 13–21), plus Phases 22–23 (real-world validation and a review). One branch and one PR per phase.
 
-## Status (2026-11-29): Phases 0–7 and 13–21 complete; v2.5.0 released
+## Status (2026-11-29): Phases 0–7 and 13–23 complete; v2.6.0 released
 
 **What shipped.** Every phase in both build plans except Phase 8 (Microsoft Sentinel, below)
 is merged through a PR with green CI and tagged:
@@ -18,6 +18,7 @@ is merged through a PR with green CI and tagged:
 | v2.3.0 | 18 | Reporting API collector (`blink collect`), `blink csp simulate` |
 | v2.4.0 | 19 | Threat intel and provenance (jsDelivr, OSV, RDAP, IoCs) |
 | v2.5.0 | 20–21 | Splunk, Elastic and OTLP sinks; Sigma rules; signed evidence bundles; read-only MCP server; `blink explain`; evaluation harness, benchmarks, case study |
+| v2.6.0 | 22–23 | Validation against a real WooCommerce store (and the two bugs it found); fresh-eyes review: 40 findings fixed or documented, collector abuse limits, the Docker demo's critical card-data finding |
 
 **What was skipped or is partial** (each one is also listed under its phase):
 
@@ -25,17 +26,21 @@ is merged through a PR with green CI and tagged:
   (ACTION NEEDED §4).
 - **The TestPyPI clean-install criterion (Phase 13)** waits on Trusted Publishing (§1).
 - **The live `blink explain` call (Phase 20)** waits on an API key (§2).
-- **Reporting API (`report-to`) and `csp-hash` delivery tests (Phase 18)** are xfail: the
-  headless Chromium here never delivered Reporting API uploads. Both formats are covered by
-  contract tests.
+- **Reporting API (`report-to`) and `csp-hash` delivery tests (Phase 18)** are still xfail
+  after the Phase 23 retry. Chromium 159 generates and queues the reports but never uploads
+  them in any mode tried, headed included (see `docs/review-2026-11.md`). A new test covers
+  everything up to the upload, and both formats are covered by contract tests.
 - **Browser tests** run on Linux CI and locally, and are skipped on the Windows CI leg.
 
 **What you need to do next,** in order of value:
 
 1. Set up PyPI Trusted Publishing (§1). The next tag then publishes `blink-checkout`.
-2. Move the floating `v2` tag to v2.5.0 so the GitHub Action picks up 2.x (§3).
+2. Move the floating `v2` tag to v2.6.0 so the GitHub Action picks up 2.x (§3).
 3. Optionally, run the live `explain` check once with your API key (§2).
 4. When you want Sentinel, provide an Azure subscription and say so (§4).
+5. Note two 2.6.0 behaviour changes for existing users (§5): `blink evidence verify` without
+   a pinned key now exits 2 (`UNPINNED`), and SIEM sinks with credentials refuse plain
+   `http://` to non-loopback hosts.
 
 ## ACTION NEEDED
 
@@ -83,7 +88,7 @@ needs a force-push, which was left to you:
 
 ```bash
 git fetch --tags
-git tag -f -a v2 v2.5.0^{} -m "Blink v2 (GitHub Action major version)"
+git tag -f -a v2 v2.6.0^{} -m "Blink v2 (GitHub Action major version)"
 git push -f origin v2
 ```
 
@@ -95,6 +100,24 @@ holding the *Monitoring Metrics Publisher* role. The `[sentinel]` extra
 (`azure-identity`, `azure-monitor-ingestion`) is reserved in `pyproject.toml`. Until then, the
 Phase 20 `otlp` and `elastic` sinks, or syslog/CEF, can feed Sentinel through an Azure
 Monitor agent or an OpenTelemetry Collector.
+
+### 5. Review the 2.6.0 behaviour changes (Phase 23)
+
+These came out of the review. They are deliberate, but they can change what an existing setup
+does:
+
+- **`blink evidence verify` without `--public-key`** reports `UNPINNED` and exits 2, unless the
+  bundle was signed by this host's own store key. Pass the exported `.pub` file, or add
+  `--allow-unpinned` for the old exit code.
+- **SIEM sinks with credentials need `https://`,** except to loopback, and redirects are
+  refused. An `http://` sink to another host now fails when the daemon starts.
+- **The collector's rate limits count report entries, not requests,** and `trusted_proxies`
+  (default `127.0.0.1`) decides whose `X-Forwarded-For` is trusted. If Caddy runs on another
+  host, add its address.
+- **Data-flow authorization is stricter.** A read is authorized only when every script on the
+  stack is approved and at least one is an approved reader. If a store you monitor starts
+  raising `dataflow.field_read` after the upgrade, approve the library the finding names. The
+  WooCommerce validation store needed no change.
 
 ## Phase 0: Reset and hygiene
 
@@ -644,3 +667,50 @@ Monitor agent or an OpenTelemetry Collector.
   - The scenarios are Blink's own inert fixtures, so this measures noise robustness on a real
     stack, not recall against real skimmer families.
   - Plain http on loopback, so TLS and HSTS posture findings are expected.
+
+## Phase 23: Fresh-eyes review and gap fixes (release v2.6.0)
+
+- **Date:** 2026-11-29
+- **PR:** #24
+- **Delivered:**
+  - **Review of Phases 16–21** ([review-2026-11.md](review-2026-11.md)). Every finding is listed
+    as fixed (with its test) or left (with the reason). Highlights:
+    - **Collector:** a windowed, pruned quota with a reserve for new origins and a
+      `rum.reports_dropped` finding; rate limits per report entry; IPv6 /64 keys;
+      `trusted_proxies`; DB writes off the event loop; bounded `hash_mismatch` findings;
+      origin normalization.
+    - **Data flow:** approved readers no longer launder a skimmer's read; same-URL content
+      cloaking is detected; bounded, noted request caps and matcher budget; base64 in URL
+      paths; stack forging blocked.
+    - **Deobfuscator:** linear time, with a time budget. YARA errors are contained, and YARA
+      always scans the deobfuscated text.
+    - **Intel, evidence and AI:** provenance downgrades flagged; IoC host normalization;
+      transient OSV errors retried; an `UNPINNED` evidence verdict; a stronger `explain`
+      redactor.
+    - **MCP and SIEM:** MCP runs read-only and finds a target's latest run; SIEM credentials
+      need https and redirects are refused.
+    - **Docs:** the overclaims are corrected.
+  - **The demo's critical card-data finding:**
+    - The lab's `GET /__lab/canary` takes the per-run canary from the scan's own journey. It
+      keeps it behind a random cookie, and the lab CDN's canary fixtures send that number.
+    - `blink init --lab` writes the journey.
+    - `scripts/demo_smoke.sh` waits for a critical `dataflow` alert, and the README demo has
+      the step.
+    - Blink also removes canary values and secrets from every URL it stores (HAR, request
+      list, journey).
+  - **Reporting API tests retried:** longer holds, navigating away, closing the page, new
+    headless and headed modes, http and https, `Reporting-Endpoints` and `Report-To`, traced
+    through CDP. Chromium queues the reports but never uploads them, so both tests stay xfail
+    with the cause documented. `test_chromium_generates_reporting_api_reports` covers the rest.
+- **Acceptance:**
+  - Review doc: `docs/review-2026-11.md`, with fixed and left items and tests.
+  - Demo critical finding: `tests/test_lab_demo_e2e.py::test_daemon_style_scan_gets_critical_exfiltration_without_a_harness`,
+    `tests/test_lab.py` (endpoint and safety) and the compose smoke job in CI.
+  - xfail retry: `tests/test_rum_e2e.py`, documented in the review.
+  - The WooCommerce validation still passes on the stricter authorization
+    (`validate.py --n 1 --check`, and the `realworld` CI job).
+- **Known gaps:** see the "left" rows in the review, mainly:
+  - inline readers can't be individually approved;
+  - a distributed flood can still use up a target's collector budget (it is now reported);
+  - canaries may appear in the stored DOM;
+  - the CVC and expiry of old runs can't be redacted from `explain` payloads.

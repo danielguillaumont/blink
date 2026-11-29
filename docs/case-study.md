@@ -47,7 +47,9 @@ blink daemon ─► capture (headless Chromium) ─► snapshot ─► detectors
   ago" is a finding nobody has to interpret.
 - **Make the evidence hard to argue with.** Every run, approval and decision goes into a
   hash-chained ledger with an ed25519-signed head. Reports and forensic bundles are signed
-  with the same key and verify offline.
+  with the same key and verify offline. A signature proves origin only against a public key
+  the recipient got out of band, so a bundle checked only against the key it carries is
+  reported as `UNPINNED`, not `OK`.
 - **Fit into what teams already run.** The CLI gates CI (`blink scan --fail-on high`), and
   the daemon schedules scans and alerts Slack, Teams, e-mail, syslog/CEF, Splunk, Elastic or
   OpenTelemetry. The dashboard binds to loopback. The only internet-facing piece is the CSP
@@ -97,7 +99,7 @@ The rest of the engineering:
 - **Code:** about 20k lines of typed Python (strict mypy on new code) and about 11k lines of
   tests. CI runs on Linux and Windows across Python 3.11 and 3.12, with bandit, pip-audit,
   CodeQL and a Docker demo smoke test.
-- **Releases:** v2.0.0 through v2.5.0, each reproducible from a tag, with a CycloneDX SBOM and
+- **Releases:** v2.0.0 through v2.6.0, each reproducible from a tag, with a CycloneDX SBOM and
   container build provenance.
 
 ## What I'd do next

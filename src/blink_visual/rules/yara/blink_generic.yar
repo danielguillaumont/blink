@@ -3,7 +3,7 @@
 
   Each rule sets meta.severity (info, low, medium, high or critical); Blink reports a match as
   scripts.yara_match at that severity unless a project rule says otherwise. Rules run on the raw
-  script and, when it looks obfuscated, on Blink's deobfuscated text.
+  script and, when deobfuscation changed it, on Blink's deobfuscated text (findings are the union).
 */
 
 rule Blink_PaymentField_And_Exfil_API

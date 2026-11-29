@@ -38,8 +38,9 @@ outgoing request, after decoding the base64. The result is a **critical**
 `dataflow.exfiltration` finding: *"Canary pan sent to https://… by https://…/lib/beacon.js
 (base64)"*. It sits alongside the new script, the new destination and the missing SRI. The
 data-flow view shows which script sent the card, to where, and how it was encoded. No real
-card data is involved at any point, and the lab's script sends only the test value the
-harness gives it.
+card data is involved at any point, and the lab's script sends only the test value it is
+handed: by the test harness, or by the scan's own journey, which starts at the lab's
+`/__lab/canary` endpoint with that scan's canary.
 
 The GIF is recorded from a real run against the bundled lab, on loopback only. Reproduce it
 with `python scripts/make_demo_gif.py`.
@@ -78,7 +79,18 @@ docker compose exec serve cat /data/.blink/blink.token   # copy the dashboard to
 3. Within a minute the daemon scans and **Alerts** shows a high-severity alert: a new
    cross-origin script without SRI, not in the inventory. Open it to see why it matters, the
    script, its static-analysis risk score and the screenshots, then acknowledge it.
-4. `docker compose exec serve blink report --out /data/report` writes the signed audit
+4. Make a CDN script send card data:
+
+   ```bash
+   docker compose exec lab blink lab --scenario canary_beacon_base64
+   ```
+
+   The next scan raises a **critical** `dataflow.exfiltration` alert: the canary card number
+   Blink typed into the form left the page, base64-encoded, to a new origin. The lab target
+   that `blink init --lab` writes starts its journey at `/__lab/canary?pan={{canary.pan}}`,
+   which hands the lab that scan's canary, so the daemon needs no test harness. The **Data
+   flow** tab shows the sending script, the destination and the encoding.
+5. `docker compose exec serve blink report --out /data/report` writes the signed audit
    report (HTML, PDF and `report.json`).
 
 `docker compose down -v` removes everything. The same flow runs in CI on every change
@@ -131,8 +143,9 @@ Where Blink is weaker:
 - Commercial products run fleets of vantage points and have threat-research teams behind
   them. Blink is a single host plus your own rules.
 
-Choose Blink when you want self-hosted detection with evidence an assessor accepts, and add a
-strict CSP as the preventive control.
+Choose Blink when you want self-hosted detection with signed evidence for PCI DSS 6.4.3 and
+11.6.1 that verifies offline against a key you hold (whether it meets your assessment is your
+QSA's call), and add a strict CSP as the preventive control.
 
 ## Architecture
 
@@ -190,7 +203,7 @@ blink report                                           # signed audit evidence
 
 The PyPI distribution is `blink-checkout`; the command is `blink`. Until the first PyPI
 upload, install a release wheel instead:
-`pipx install "blink-checkout[capture,server] @ git+https://github.com/danielguillaumont/blink@v2.5.0"`.
+`pipx install "blink-checkout[capture,server] @ git+https://github.com/danielguillaumont/blink@v2.6.0"`.
 Full documentation: <https://danielguillaumont.github.io/blink/>.
 
 Or run the container image (`ghcr.io/danielguillaumont/blink:2`, non-root, read-only root

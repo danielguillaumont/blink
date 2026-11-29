@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import time
 
 import pytest
 from hypothesis import HealthCheck, given, settings
@@ -11,6 +12,7 @@ from hypothesis import strategies as st
 from blink_visual.canary import Canary
 from blink_visual.dataflow.matcher import (
     MIN_VALUE_LENGTH,
+    Budget,
     Match,
     encode,
     find_canaries,
@@ -102,3 +104,75 @@ def test_hostile_input_is_bounded():
     started = time.monotonic()
     assert find_canaries(blob, canary().values()) == []
     assert time.monotonic() - started < 10
+
+
+def _urlsafe_payload(value: str) -> str:
+    """base64url of ``{"p": value, "s": "??>>…"}``, padded until the encoding has ``-`` or ``_``."""
+    for k in range(1, 50):
+        payload = encode(json.dumps({"p": value, "s": "?>" * k}), ["base64url"])
+        if "-" in payload or "_" in payload:
+            return payload
+    raise AssertionError("no url-safe payload")
+
+
+@pytest.mark.parametrize(
+    "template",
+    [
+        "https://sink.example/collect/{b64}",
+        "https://sink.example/c/{b64}",
+        "https://sink.example/i/{b64}/pixel.gif",
+        "https://sink.example/a+b/{b64}",
+        "https://sink.example/c/{b64url}",
+        "https://sink.example/c/{b64url}/x.gif?t=1",
+    ],
+)
+def test_base64_in_a_url_path_segment(template):
+    values = canary().values()
+    url = template.format(
+        b64=encode(json.dumps({"p": values["pan"]}), ["base64"]),
+        b64url=_urlsafe_payload(values["pan"]),
+    )
+    assert "pan" in {m.field for m in find_canaries(url, values)}, url
+
+
+def test_phone_without_plus_and_case_insensitive_text():
+    values = canary().values()
+    phone = values["phone"]
+    assert phone.startswith("+")
+    for spelling in (phone[1:], "00" + phone[1:]):
+        assert [m.field for m in find_canaries(f"tel={spelling}", {"phone": phone})] == ["phone"]
+    upper = values["email"].upper()
+    assert find_canaries(f"e={upper}", {"email": values["email"]}) == [Match("email", ())]
+    shifted_upper = shift(values["name"], 3).upper()
+    assert find_canaries(f"n={shifted_upper}", {"name": values["name"]}) == [
+        Match("name", ("shift:3",))
+    ]
+
+
+def test_name_and_email_do_not_match_each_other():
+    # "Canary ABC" and "canary-abc@…" differ only in case and separators.
+    values = canary().values()
+    for email in (values["email"], values["email"].upper()):
+        found = {m.field for m in find_canaries(email, values)}
+        assert "name" not in found and "email" in found
+
+
+def test_postcode_is_too_short_to_match():
+    values = canary().values()
+    assert len(values["postcode"]) < MIN_VALUE_LENGTH
+    assert find_canaries(f"zip={values['postcode']}", {"postcode": values["postcode"]}) == []
+
+
+def test_shared_budget_stops_the_search_and_says_so():
+    values = canary().values()
+    hit = "d=" + encode(values["pan"], ["base64"])
+    budget = Budget(max_chars=len(hit) * 3, seconds=None)
+    assert find_canaries("x" * len(hit), values, budget) == []
+    assert budget.exhausted is False
+    assert find_canaries("y" * len(hit) * 3, values, budget) == []
+    assert budget.exhausted is True
+    assert find_canaries(hit, values, budget) == []  # exhausted: no more work at all
+    assert find_canaries(hit, values) != []  # the same haystack without a budget matches
+    expired = Budget(seconds=0)
+    time.sleep(0.01)
+    assert find_canaries(hit, values, expired) == [] and expired.exhausted

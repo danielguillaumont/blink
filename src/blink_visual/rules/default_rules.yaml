@@ -122,6 +122,14 @@ rules:
     severity: high
     why: >-
       A YARA rule matched this script. Review the script before approving it.
+  - id: scripts.yara-error
+    detector: scripts
+    change_type: yara_error
+    severity: medium
+    why: >-
+      YARA could not finish matching this script (the error is in the evidence, for example a
+      timeout or too many matches). A script built to exhaust the scanner is suspicious in
+      itself; review it, or fix the project rule that failed. The other script checks ran.
   - id: scripts.removed
     detector: scripts
     change_type: removed
@@ -175,14 +183,24 @@ rules:
     why: >-
       A script, script hash or destination on the page is on an imported indicator-of-compromise
       list. Treat the page as compromised until proven otherwise.
+  - id: intel.provenance-mismatch.filename
+    detector: intel
+    change_type: provenance_mismatch
+    when: {basis: filename}
+    severity: medium
+    why: >-
+      Only the script's file name names a library version, and its content matches no file
+      published for that version. That fits a library with skimmer code appended, but also a
+      self-hosted copy rebuilt or re-minified under the upstream name; diff it against the
+      published release.
   - id: intel.provenance-mismatch
     detector: intel
     change_type: provenance_mismatch
     severity: high
     why: >-
       The script's URL names a library version, but its content matches no file published for
-      that version. Attackers append skimmer code to well-known libraries so the file looks
-      legitimate; diff it against the published release.
+      that version (or is a file of a different release). Attackers append skimmer code to
+      well-known libraries so the file looks legitimate; diff it against the published release.
   - id: intel.domain-changed.script
     detector: intel
     change_type: domain_changed
@@ -593,6 +611,37 @@ rules:
     why: A detector crashed, so some changes may be unreported. Check the error and report it.
 
   # --- cloaking -------------------------------------------------------------------
+  - id: cloaking.divergence.content.per-request
+    detector: cloaking
+    change_type: divergence
+    when: {kind: script_content, all_distinct: true}
+    severity: low
+    why: >-
+      Every browser profile received a different copy of this script in the same run. That
+      looks like content generated per request (a nonce or a timestamp in the file) rather than
+      cloaking, which serves two versions; diff two copies to confirm, then approve it as
+      dynamic or add it to cloaking.ignore.
+  - id: cloaking.divergence.content.approved-dynamic
+    detector: cloaking
+    change_type: divergence
+    when: {kind: script_content, approved_dynamic: true}
+    severity: medium
+    why: >-
+      In the same run, some browser profiles received different content for this script URL.
+      The script is approved as dynamic, so its content may legitimately vary, but a script
+      served differently per device is also how server-side cloaking hides a skimmer. Diff the
+      variants in the evidence.
+  - id: cloaking.divergence.content
+    detector: cloaking
+    change_type: divergence
+    when: {kind: script_content}
+    severity: high
+    why: >-
+      In the same run, some browser profiles received different content for the same script
+      URL. Server-side cloaking serves the skimmer to some devices and the clean file to the
+      others (and to scanners) at one URL. Diff the variants in the evidence; if the
+      difference is legitimate (a polyfill service tailoring code per browser), approve the
+      script as dynamic or add it to cloaking.ignore.
   - id: cloaking.divergence.code
     detector: cloaking
     change_type: divergence
@@ -646,6 +695,14 @@ rules:
     why: >-
       Customers' browsers tried to send data to an origin no baseline ever contacted. Skimmers
       exfiltrate with fetch, XHR, beacons and WebSockets, which CSP reports as connect-src.
+  - id: rum.reports-dropped
+    detector: rum
+    change_type: reports_dropped
+    severity: medium
+    why: >-
+      The collector dropped real-user reports because the target's storage quota was full or
+      its rate limit was hit, so new skimmer activity may be missing from these findings. Check
+      the dropped counts, raise max_unique_per_target or the rate limits, or look for a flood.
   - id: rum.new-destination
     detector: rum
     change_type: new_destination

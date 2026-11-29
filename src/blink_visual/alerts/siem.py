@@ -2,13 +2,20 @@
 
 Like the other sinks they use only the standard library, take secrets from environment
 variables and raise :class:`DeliveryError` so the dispatcher retries and dead-letters.
+
+Credentials travel only over HTTPS (plain HTTP is accepted for loopback collectors only),
+redirects are never followed (urllib would forward the ``Authorization`` header to wherever
+it points), and error text from the service is bounded and scrubbed of every credential the
+request carried before it reaches a log, the dead-letter file or the ledger.
 """
 
 from __future__ import annotations
 
 import base64
+import ipaddress
 import json
 import os
+import re
 import socket
 import ssl
 import time
@@ -16,6 +23,7 @@ import urllib.error
 import urllib.request
 from datetime import datetime
 from typing import Any
+from urllib.parse import urlsplit
 
 from ..config import ElasticSink, OtlpSink, SplunkHecSink
 from ..errors import ConfigError
@@ -27,6 +35,9 @@ ECS_SEVERITY = {"info": 1, "low": 21, "medium": 47, "high": 73, "critical": 99}
 OTLP_SEVERITY = {"info": 9, "low": 9, "medium": 13, "high": 17, "critical": 21}
 """OpenTelemetry SeverityNumber: INFO, WARN, ERROR, FATAL."""
 MAX_ERROR_BODY = 300
+MAX_ERROR_TEXT = 200
+_PLAIN_HEADERS = frozenset({"content-type", "user-agent", "accept"})
+_CONTROL = re.compile(r"[\x00-\x1f\x7f]+")
 
 
 def _secret(name: str | None, what: str) -> str:
@@ -43,6 +54,70 @@ def _epoch(iso: str) -> float:
         return time.time()
 
 
+def check_url(url: str) -> str:
+    """``url`` if credentials may be sent to it: HTTPS, or plain HTTP to a loopback host."""
+    try:
+        parts = urlsplit(url)
+        host = parts.hostname or ""
+    except ValueError:
+        raise ConfigError(f"sink URL is not a valid URL: {url}") from None
+    if parts.scheme == "https" and host:
+        return url
+    if parts.scheme == "http" and host:
+        try:
+            if host == "localhost" or ipaddress.ip_address(host).is_loopback:
+                return url
+        except ValueError:
+            pass
+        raise ConfigError(
+            f"sink URL {url} uses plain HTTP; SIEM credentials are sent only over https:// "
+            "(plain http:// is accepted for a loopback collector only)"
+        )
+    raise ConfigError(f"sink URL must be https:// (or http:// to loopback): {url}")
+
+
+def scrub(text: str, secrets: list[str]) -> str:
+    """Service-supplied text made safe to log: credentials removed, control characters
+    flattened, length bounded."""
+    for secret in sorted({s for s in secrets if len(s) >= 4}, key=len, reverse=True):
+        text = text.replace(secret, "[redacted]")
+    text = _CONTROL.sub(" ", text).strip()
+    return text if len(text) <= MAX_ERROR_TEXT else text[:MAX_ERROR_TEXT] + "..."
+
+
+def _secrets_of(headers: dict[str, str]) -> list[str]:
+    """Every credential a request carries: each non-trivial header value, and its parts (the
+    token after ``Splunk``/``Bearer``, the user and password inside ``Basic``)."""
+    out: list[str] = []
+    for name, value in headers.items():
+        if name.lower() in _PLAIN_HEADERS:
+            continue
+        out.append(value)
+        for part in value.split():
+            out.append(part)
+            try:
+                decoded = base64.b64decode(part, validate=True).decode("utf-8")
+            except (ValueError, UnicodeDecodeError):
+                continue
+            out += [decoded, *decoded.split(":", 1)]
+    return out
+
+
+class _NoRedirects(urllib.request.HTTPRedirectHandler):
+    """Refuse every redirect: following one would forward the credentials and drop the body
+    (a POST becomes a GET), so a 3xx is a delivery error instead."""
+
+    def redirect_request(
+        self, req: Any, fp: Any, code: int, msg: str, headers: Any, newurl: str
+    ) -> urllib.request.Request | None:
+        return None
+
+
+def _opener(ca_file: str | None) -> urllib.request.OpenerDirector:
+    context = ssl.create_default_context(cafile=ca_file)
+    return urllib.request.build_opener(_NoRedirects, urllib.request.HTTPSHandler(context=context))
+
+
 def post(
     url: str,
     body: bytes,
@@ -51,22 +126,25 @@ def post(
     timeout: float,
     ca_file: str | None = None,
 ) -> tuple[int, bytes]:
-    """POST and return ``(status, body)``; network problems and non-2xx raise DeliveryError."""
-    if not url.startswith(("https://", "http://")):
-        raise ConfigError(f"sink URL must be http(s): {url}")
+    """POST and return ``(status, body)``; network problems, redirects and non-2xx raise
+    DeliveryError, whose text never contains the request's credentials."""
+    check_url(url)
+    secrets = _secrets_of(headers)
     request = urllib.request.Request(url, data=body, method="POST", headers=headers)  # noqa: S310
-    context = ssl.create_default_context(cafile=ca_file) if ca_file else None
     try:
-        # The scheme is restricted to http(s) above.
-        with urllib.request.urlopen(  # noqa: S310  # nosec B310
-            request, timeout=timeout, context=context
-        ) as response:
+        # check_url() allowed only https, or http to loopback.
+        with _opener(ca_file).open(request, timeout=timeout) as response:  # nosec B310
             return int(response.status), response.read(1024 * 1024)
     except urllib.error.HTTPError as exc:
-        detail = exc.read(MAX_ERROR_BODY).decode("utf-8", "replace").strip()
+        if 300 <= exc.code < 400:
+            raise DeliveryError(
+                f"HTTP {exc.code}: the service redirected; redirects are not followed "
+                "(set the sink URL to the final address)"
+            ) from None
+        detail = scrub(exc.read(MAX_ERROR_BODY).decode("utf-8", "replace"), secrets)
         raise DeliveryError(f"HTTP {exc.code}" + (f": {detail}" if detail else "")) from None
     except (urllib.error.URLError, OSError) as exc:
-        reason = getattr(exc, "reason", exc)
+        reason = scrub(str(getattr(exc, "reason", exc)), secrets)
         raise DeliveryError(f"connection failed: {reason}") from None
 
 
@@ -75,6 +153,19 @@ def _json(body: bytes) -> Any:
         return json.loads(body or b"{}")
     except ValueError:
         return None
+
+
+def _reply(raw: bytes, service: str, *, empty_ok: bool = False) -> dict[str, Any]:
+    """The service's JSON object reply; anything else (an HTML proxy or login page, a
+    captive portal) is a delivery error, not a success."""
+    if not raw.strip():
+        if empty_ok:
+            return {}
+        raise DeliveryError(f"{service} returned an empty response")
+    reply = _json(raw)
+    if not isinstance(reply, dict):
+        raise DeliveryError(f"{service} returned a non-JSON response")
+    return reply
 
 
 # -- Splunk HEC ---------------------------------------------------------------------------------
@@ -95,6 +186,7 @@ def splunk_event(n: Notification, config: SplunkHecSink, *, host: str) -> dict[s
 
 class SplunkHecSender:
     def __init__(self, config: SplunkHecSink) -> None:
+        check_url(config.url)
         self.config = config
         self.name = config.name
         self.host = socket.gethostname()
@@ -113,9 +205,10 @@ class SplunkHecSender:
             timeout=self.config.timeout_s,
             ca_file=self.config.ca_file,
         )
-        reply = _json(raw)
-        if isinstance(reply, dict) and reply.get("code", 0) != 0:
-            raise DeliveryError(f"Splunk HEC code {reply.get('code')}: {reply.get('text', '')}")
+        reply = _reply(raw, "Splunk HEC")
+        if reply.get("code", 0) != 0:
+            text = scrub(str(reply.get("text", "")), [token])
+            raise DeliveryError(f"Splunk HEC code {reply.get('code')}: {text}")
 
 
 # -- Elasticsearch (ECS) ------------------------------------------------------------------------
@@ -178,6 +271,7 @@ def ecs_document(n: Notification, *, version: str, host: str) -> dict[str, Any]:
 
 class ElasticSender:
     def __init__(self, config: ElasticSink, *, version: str) -> None:
+        check_url(config.url)
         self.config = config
         self.name = config.name
         self.version = version
@@ -198,20 +292,15 @@ class ElasticSender:
         action = {"create": {"_index": self.config.index}}
         doc = ecs_document(notification, version=self.version, host=self.host)
         body = (json.dumps(action) + "\n" + json.dumps(doc) + "\n").encode("utf-8")
+        auth = self._auth()
         status, raw = post(
             f"{self.config.url}/_bulk",
             body,
-            {
-                "Content-Type": "application/x-ndjson",
-                "User-Agent": "blink-alerts/2",
-                **self._auth(),
-            },
+            {"Content-Type": "application/x-ndjson", "User-Agent": "blink-alerts/2", **auth},
             timeout=self.config.timeout_s,
             ca_file=self.config.ca_file,
         )
-        reply = _json(raw)
-        if not isinstance(reply, dict):
-            raise DeliveryError("Elasticsearch returned a non-JSON bulk response")
+        reply = _reply(raw, "Elasticsearch bulk API")
         if reply.get("errors"):
             reason = "unknown error"
             for item in reply.get("items", []):
@@ -221,7 +310,8 @@ class ElasticSender:
                     reason = error.get("reason", str(error)) if isinstance(error, dict) else error
                     status = result.get("status", status)
                     break
-            raise DeliveryError(f"Elasticsearch bulk error ({status}): {reason}"[:400])
+            reason = scrub(str(reason), _secrets_of(auth))
+            raise DeliveryError(f"Elasticsearch bulk error ({status}): {reason}")
 
 
 # -- OpenTelemetry logs (OTLP/HTTP JSON) --------------------------------------------------------
@@ -271,6 +361,7 @@ def otlp_logs(n: Notification, *, service: str, version: str, host: str) -> dict
 
 class OtlpSender:
     def __init__(self, config: OtlpSink, *, version: str) -> None:
+        check_url(config.url)
         self.config = config
         self.name = config.name
         self.version = version
@@ -290,9 +381,9 @@ class OtlpSender:
             timeout=self.config.timeout_s,
             ca_file=self.config.ca_file,
         )
-        reply = _json(raw)
-        partial = reply.get("partialSuccess") if isinstance(reply, dict) else None
+        # OTLP/HTTP answers with an ExportLogsServiceResponse; some collectors send no body.
+        reply = _reply(raw, "OTLP collector", empty_ok=True)
+        partial = reply.get("partialSuccess")
         if isinstance(partial, dict) and int(partial.get("rejectedLogRecords") or 0) > 0:
-            raise DeliveryError(
-                f"OTLP collector rejected the log record: {partial.get('errorMessage', '')}"
-            )
+            message = scrub(str(partial.get("errorMessage", "")), _secrets_of(headers))
+            raise DeliveryError(f"OTLP collector rejected the log record: {message}")

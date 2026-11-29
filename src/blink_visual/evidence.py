@@ -10,8 +10,10 @@ A bundle is a zip of everything behind a set of runs, with a signed manifest:
 - ``MANIFEST.json``: SHA-256 and size of every file above, the selection, the public key
 - ``MANIFEST.sig``: an ed25519 signature of the manifest with the ledger key
 
-``verify`` rechecks every hash, refuses missing and extra files, checks the signature
-(optionally against a pinned key), and recomputes the ledger slice's hash chain.
+``verify`` rechecks every hash, refuses missing and extra files, checks the signature and
+recomputes the ledger slice's hash chain. The signature only proves who signed the bundle when
+the key is pinned (``--public-key``, or the verifying store's own key); against the copy inside
+the bundle it proves internal consistency only, and the result says so (``unpinned``).
 """
 
 from __future__ import annotations
@@ -23,6 +25,7 @@ import io
 import json
 import socket
 import zipfile
+import zlib
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
@@ -75,6 +78,8 @@ class ExportResult:
     files: int
     manifest_sha256: str
     public_key_fingerprint: str
+    omitted_blobs: list[str] = field(default_factory=list)
+    """Referenced blobs the store no longer holds (listed in the manifest, not bundled)."""
 
 
 def select_runs(
@@ -139,8 +144,10 @@ def export_bundle(
         files[f"snapshots/{snapshot_id}.json"] = dumps(snapshot).encode("utf-8")
         blob_ids |= set(snapshot.blobs.values())
         blob_ids |= {s.sha256 for s in snapshot.scripts if s.sha256}
+    omitted: list[str] = []
     for digest in sorted(blob_ids):
         if not store.blobs.exists(digest):
+            omitted.append(digest)  # pruned by retention, or never stored: say so
             continue
         files[f"blobs/{digest}"] = store.get_blob(digest)
         row = store.db.query_one("SELECT media_type FROM blobs WHERE sha256 = ?", (digest,))
@@ -187,6 +194,7 @@ def export_bundle(
         "runs": [r["id"] for r in runs],
         "public_key": public,
         "public_key_fingerprint": key_fingerprint(public),
+        "omitted_blobs": omitted,
         "files": {
             path: {
                 "sha256": hashlib.sha256(data).hexdigest(),
@@ -216,7 +224,9 @@ def export_bundle(
         },
         at=now,
     )
-    return ExportResult(out, [r["id"] for r in runs], len(files), digest, key_fingerprint(public))
+    return ExportResult(
+        out, [r["id"] for r in runs], len(files), digest, key_fingerprint(public), omitted
+    )
 
 
 def _user() -> str:
@@ -226,99 +236,192 @@ def _user() -> str:
         return "unknown"
 
 
+KEY_SOURCES = ("pinned", "store", "bundle")
+"""Where the key that checked the signature came from: ``--public-key``, the verifying store's
+own ledger key (it matched the bundle's), or only the copy inside the bundle."""
+
+
 @dataclass
 class BundleVerification:
     ok: bool = True
+    """Every integrity check passed (hashes, file set, signature, ledger chain)."""
     files: int = 0
     runs: list[str] = field(default_factory=list)
     public_key_fingerprint: str | None = None
+    key_source: str = "bundle"
     custody: list[dict[str, Any]] = field(default_factory=list)
+    omitted_blobs: list[str] = field(default_factory=list)
     problems: list[str] = field(default_factory=list)
+    notes: list[str] = field(default_factory=list)
 
     def fail(self, problem: str) -> None:
         self.ok = False
-        self.problems.append(problem)
+        if problem not in self.problems:
+            self.problems.append(problem)
+
+    @property
+    def pinned(self) -> bool:
+        return self.key_source != "bundle"
+
+    @property
+    def status(self) -> str:
+        """``ok`` (intact and signed by a pinned key), ``unpinned`` (intact, but checked only
+        against the key the bundle carries, which anyone can replace) or ``failed``."""
+        if not self.ok:
+            return "failed"
+        return "ok" if self.pinned else "unpinned"
 
     def to_dict(self) -> dict[str, Any]:
         return {
             "ok": self.ok,
+            "status": self.status,
             "files": self.files,
             "runs": self.runs,
             "public_key_fingerprint": self.public_key_fingerprint,
+            "key_source": self.key_source,
             "custody": self.custody,
+            "omitted_blobs": self.omitted_blobs,
             "problems": self.problems,
+            "notes": self.notes,
         }
 
 
-def _read(archive: zipfile.ZipFile, name: str) -> bytes:
-    info = archive.getinfo(name)
-    if info.file_size > MAX_MEMBER_BYTES:
-        raise EvidenceError(f"{name} is larger than {MAX_MEMBER_BYTES // 2**20} MB")
-    return archive.read(info)
+_UNREADABLE = (
+    zipfile.BadZipFile,
+    zipfile.LargeZipFile,
+    zlib.error,
+    EOFError,
+    OSError,
+    NotImplementedError,  # an unsupported compression method
+    RuntimeError,  # an encrypted member
+)
 
 
-def verify_bundle(path: Path, *, public_key: str | None = None) -> BundleVerification:
+def _read(archive: zipfile.ZipFile, name: str, result: BundleVerification) -> bytes | None:
+    """A member's bytes, or ``None`` after recording why it can't be read (never raises)."""
+    try:
+        info = archive.getinfo(name)
+        if info.file_size > MAX_MEMBER_BYTES:
+            result.fail(f"{name} is larger than {MAX_MEMBER_BYTES // 2**20} MB")
+            return None
+        return archive.read(info)
+    except (KeyError, *_UNREADABLE) as exc:
+        result.fail(f"{name} is unreadable or corrupt ({type(exc).__name__}: {exc})")
+        return None
+
+
+def verify_bundle(
+    path: Path, *, public_key: str | None = None, store_key: str | None = None
+) -> BundleVerification:
+    """Check a bundle. ``public_key`` pins the expected key. ``store_key`` is the verifying
+    store's own ledger key: it counts as the pin when it is the key that signed the bundle.
+    Without either, an intact bundle is ``unpinned``, not ``ok``."""
     result = BundleVerification()
     try:
         archive = zipfile.ZipFile(path)
-    except (OSError, zipfile.BadZipFile) as exc:
+    except (*_UNREADABLE, ValueError) as exc:
         result.fail(f"not a readable zip file: {exc}")
         return result
     with archive:
-        names = archive.namelist()
-        if len(names) > MAX_BUNDLE_FILES:
-            result.fail("too many files in the bundle")
-            return result
-        if len(set(names)) != len(names):
-            result.fail("the bundle contains duplicate file names")
-        if MANIFEST not in names or SIGNATURE not in names:
-            result.fail("MANIFEST.json or MANIFEST.sig is missing")
-            return result
-        manifest_bytes = _read(archive, MANIFEST)
-        try:
-            manifest = json.loads(manifest_bytes)
-            listed: dict[str, dict[str, Any]] = manifest["files"]
-            bundled_key = str(manifest["public_key"])
-        except (ValueError, KeyError, TypeError):
-            result.fail("MANIFEST.json is not a Blink evidence manifest")
-            return result
-        if manifest.get("schema") != SCHEMA:
-            result.fail(f"unknown manifest schema {manifest.get('schema')!r}")
-        result.runs = list(manifest.get("runs", []))
-        key = public_key or bundled_key
-        result.public_key_fingerprint = _fingerprint(key)
-        if public_key and public_key != bundled_key:
-            result.fail("the bundle was signed with a different key than the pinned one")
-        try:
-            signature = base64.b64decode(_read(archive, SIGNATURE).strip(), validate=True)
-            load_public_key(key).verify(signature, _signed_message(manifest_bytes))
-        except (InvalidSignature, ValueError, BlinkError):
-            result.fail("the manifest signature is invalid (the manifest was changed)")
-
-        present = set(names) - {MANIFEST, SIGNATURE}
-        for name in sorted(present - set(listed)):
-            result.fail(f"{name} is not listed in the manifest (added after export)")
-        for name, meta in sorted(listed.items()):
-            if name not in present:
-                result.fail(f"{name} is listed in the manifest but missing")
-                continue
-            data = _read(archive, name)
-            if hashlib.sha256(data).hexdigest() != meta.get("sha256") or len(data) != meta.get(
-                "size"
-            ):
-                result.fail(f"{name} was modified (hash mismatch)")
-        result.files = len(listed)
-
-        if "ledger.jsonl" in present:
-            _verify_ledger(_read(archive, "ledger.jsonl"), result)
-        if "ledger_head.json" in present:
-            _verify_head(_read(archive, "ledger_head.json"), bundled_key, result)
-        if "CUSTODY.json" in present:
-            try:
-                result.custody = list(json.loads(_read(archive, "CUSTODY.json")))
-            except (ValueError, TypeError):
-                result.fail("CUSTODY.json is unreadable")
+        _verify_archive(archive, result, public_key=public_key, store_key=store_key)
     return result
+
+
+def _choose_key(
+    result: BundleVerification, bundled_key: str, public_key: str | None, store_key: str | None
+) -> str:
+    if public_key:
+        result.key_source = "pinned"
+        if public_key != bundled_key:
+            result.fail("the bundle was signed with a different key than the pinned one")
+        return public_key
+    if store_key and store_key == bundled_key:
+        result.key_source = "store"
+        return store_key
+    result.key_source = "bundle"
+    if store_key:
+        result.notes.append("the bundle was not signed with this store's ledger key")
+    return bundled_key
+
+
+def _verify_archive(
+    archive: zipfile.ZipFile,
+    result: BundleVerification,
+    *,
+    public_key: str | None,
+    store_key: str | None,
+) -> None:
+    names = archive.namelist()
+    if len(names) > MAX_BUNDLE_FILES:
+        result.fail("too many files in the bundle")
+        return
+    if len(set(names)) != len(names):
+        result.fail("the bundle contains duplicate file names")
+    if MANIFEST not in names or SIGNATURE not in names:
+        result.fail("MANIFEST.json or MANIFEST.sig is missing")
+        return
+    manifest_bytes = _read(archive, MANIFEST, result)
+    if manifest_bytes is None:
+        return
+    try:
+        manifest = json.loads(manifest_bytes)
+        listed: dict[str, dict[str, Any]] = manifest["files"]
+        bundled_key = str(manifest["public_key"])
+        if not isinstance(listed, dict) or not all(isinstance(m, dict) for m in listed.values()):
+            raise TypeError("files")
+    except (ValueError, KeyError, TypeError):
+        result.fail("MANIFEST.json is not a Blink evidence manifest")
+        return
+    if manifest.get("schema") != SCHEMA:
+        result.fail(f"unknown manifest schema {manifest.get('schema')!r}")
+    runs, omitted = manifest.get("runs", []), manifest.get("omitted_blobs", [])
+    result.runs = [str(r) for r in runs] if isinstance(runs, list) else []
+    result.omitted_blobs = [str(o) for o in omitted] if isinstance(omitted, list) else []
+    key = _choose_key(result, bundled_key, public_key, store_key)
+    result.public_key_fingerprint = _fingerprint(key)
+    raw_signature = _read(archive, SIGNATURE, result)
+    try:
+        if raw_signature is None:
+            raise ValueError("unreadable signature")
+        signature = base64.b64decode(raw_signature.strip(), validate=True)
+        load_public_key(key).verify(signature, _signed_message(manifest_bytes))
+    except (InvalidSignature, ValueError, BlinkError):
+        result.fail("the manifest signature is invalid (the manifest was changed)")
+
+    present = set(names) - {MANIFEST, SIGNATURE}
+    for name in sorted(present - set(listed)):
+        result.fail(f"{name} is not listed in the manifest (added after export)")
+    for name, meta in sorted(listed.items()):
+        if name not in present:
+            result.fail(f"{name} is listed in the manifest but missing")
+            continue
+        data = _read(archive, name, result)
+        if data is None:
+            continue
+        if hashlib.sha256(data).hexdigest() != meta.get("sha256") or len(data) != meta.get("size"):
+            result.fail(f"{name} was modified (hash mismatch)")
+    result.files = len(listed)
+
+    def member(name: str) -> bytes | None:
+        return _read(archive, name, result) if name in present else None
+
+    if (ledger := member("ledger.jsonl")) is not None:
+        _verify_ledger(ledger, result)
+    if (head := member("ledger_head.json")) is not None:
+        _verify_head(head, bundled_key, result)
+    if (custody := member("CUSTODY.json")) is not None:
+        _read_custody(custody, result)
+
+
+def _read_custody(data: bytes, result: BundleVerification) -> None:
+    try:
+        custody = json.loads(data)
+        if not isinstance(custody, list):
+            raise TypeError("custody")
+    except (ValueError, TypeError):
+        result.fail("CUSTODY.json is unreadable")
+        return
+    result.custody = [c for c in custody if isinstance(c, dict)]
 
 
 def _fingerprint(key: str) -> str | None:
@@ -333,8 +436,12 @@ def _verify_ledger(data: bytes, result: BundleVerification) -> None:
     for number, line in enumerate(data.decode("utf-8", "replace").splitlines(), start=1):
         try:
             record = json.loads(line)
+            if not isinstance(record, dict) or not isinstance(record.get("seq"), int):
+                raise TypeError("record")
+            if not isinstance(record.get("hash"), str):
+                raise TypeError("hash")
             digest = record_hash(
-                int(record["seq"]),
+                record["seq"],
                 record["at"],
                 record["kind"],
                 record["payload"],
@@ -359,6 +466,9 @@ def _verify_head(data: bytes, bundled_key: str, result: BundleVerification) -> N
         result.fail("ledger_head.json is unreadable")
         return
     if head is None:
+        return
+    if not isinstance(head, dict):
+        result.fail("ledger_head.json is unreadable")
         return
     try:
         if head["public_key"] != bundled_key:

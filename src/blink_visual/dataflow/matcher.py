@@ -1,13 +1,15 @@
 """Find a run's canary values in outgoing data, through common encodings and obfuscations.
 
 A haystack (a URL, a header value, a request body or a WebSocket frame) is decoded layer by
-layer: URL-decoding (repeated), base64 (standard and URL-safe, nested), hex, ``\\uXXXX`` /
-``\\xNN`` escapes and whole-layer reversal. Every layer is searched for each canary value
-raw, reversed, character-shifted (ROT-n for letters, +n mod 10 for digits) and with
-separators stripped. Each match records the chain of transforms from the outermost layer
-inwards, for example ``("url", "base64", "reversed")``.
+layer: URL-decoding (repeated), base64 (standard and URL-safe, nested, also inside a URL path
+such as ``/collect/<b64>``), hex, ``\\uXXXX`` / ``\\xNN`` escapes and whole-layer reversal.
+Every layer is searched for each canary value raw, reversed and character-shifted (ROT-n for
+letters, +n mod 10 for digits), ignoring case, and with separators stripped; a phone number
+also without its ``+`` (or as ``00…``). Each match records the chain of transforms from the
+outermost layer inwards, for example ``("url", "base64", "reversed")``.
 
-Search is bounded (layers, runs per layer and bytes), so a hostile page can't make it slow.
+Each search is bounded (layers, runs per layer and bytes), and a shared :class:`Budget` bounds
+all the searches of one capture, so a hostile page can't make it slow.
 Encrypted payloads defeat any string matching; the ``dataflow.correlated`` detector covers
 them from the behaviour side.
 """
@@ -17,18 +19,22 @@ from __future__ import annotations
 import base64
 import binascii
 import re
+import time
 from collections import deque
 from collections.abc import Callable, Iterable, Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from urllib.parse import quote, unquote_plus
 
 MIN_VALUE_LENGTH = 8
-"""Shorter values (CVC, expiry) are never matched alone: they would match random numbers."""
+"""Shorter values (CVC, expiry, the 6-character postcode) are never matched alone: they would
+match random strings."""
 MAX_LAYERS = 400
 MAX_RUNS_PER_LAYER = 48
 MAX_TOTAL_CHARS = 4_000_000
 MAX_DEPTH = 5
 MAX_HAYSTACK = 512 * 1024
+MAX_RUN_CUTS = 6
+"""``/`` and ``+`` positions per base64 run that the run is also split at."""
 
 _B64_RUN = re.compile(r"[A-Za-z0-9+/_-]{12,}={0,2}")
 _HEX_RUN = re.compile(r"(?:[0-9a-fA-F]{2}){6,}")
@@ -111,13 +117,27 @@ def _printable(data: bytes) -> str | None:
     return text if good / len(text) >= 0.9 else None
 
 
+def _b64_pieces(run: str) -> list[str]:
+    """The run itself plus its slices between ``/`` and ``+``, so base64 that follows or
+    precedes a path segment (``/collect/<b64>/pixel``) is decoded on its own."""
+    cuts = [i for i, c in enumerate(run) if c in "/+"][:MAX_RUN_CUTS]
+    if not cuts:
+        return [run]
+    bounds = [-1, *cuts, len(run)]
+    pieces = [run]
+    for a, start in enumerate(bounds):
+        for end in bounds[a + 1 :]:
+            piece = run[start + 1 : end]
+            if piece != run and len(piece.rstrip("=")) >= 12:
+                pieces.append(piece)
+    return pieces
+
+
 def _b64(run: str) -> list[tuple[str, str]]:
-    out: list[tuple[str, str]] = []
     core = run.rstrip("=")
     url_safe = "-" in core or "_" in core
-    alphabet_ok = not (url_safe and ("+" in core or "/" in core))
-    if not alphabet_ok:
-        return out
+    if url_safe and ("+" in core or "/" in core):
+        return []
     for offset in range(4):
         piece = core[offset:]
         if len(piece) < 8:
@@ -133,9 +153,8 @@ def _b64(run: str) -> list[tuple[str, str]]:
             continue
         text = _printable(raw)
         if text is not None:
-            out.append(("base64url" if url_safe else "base64", text))
-            break
-    return out
+            return [("base64url" if url_safe else "base64", text)]
+    return []
 
 
 def _unescape(match: re.Match[str]) -> str:
@@ -156,10 +175,15 @@ def _decodings(text: str) -> list[tuple[str, str]]:
         decoded = _ESCAPE.sub(_unescape, text)
         if decoded != text:
             found.append(("json", decoded))
-    for runs, match in enumerate(_B64_RUN.finditer(text)):
-        if runs >= MAX_RUNS_PER_LAYER:
+    tried = 0
+    for match in _B64_RUN.finditer(text):
+        for piece in _b64_pieces(match.group(0)):
+            if tried >= MAX_RUNS_PER_LAYER:
+                break
+            tried += 1
+            found.extend(_b64(piece))
+        if tried >= MAX_RUNS_PER_LAYER:
             break
-        found.extend(_b64(match.group(0)))
     for runs, match in enumerate(_HEX_RUN.finditer(text)):
         if runs >= MAX_RUNS_PER_LAYER:
             break
@@ -169,16 +193,59 @@ def _decodings(text: str) -> list[tuple[str, str]]:
     return found
 
 
+def _forms(value: str) -> list[str]:
+    """The value as typed, plus the spellings a script commonly normalizes it to."""
+    forms = [value]
+    if value.startswith("+") and value[1:].isdigit():  # +99123456789 -> 99123456789 / 0099…
+        forms += [value[1:], "00" + value[1:]]
+    return forms
+
+
 def _variants(value: str) -> list[tuple[tuple[str, ...], str]]:
-    """Forward obfuscations of one canary value, searched for in every layer."""
-    out: list[tuple[tuple[str, ...], str]] = [((), value), (("reversed",), value[::-1])]
-    letters = any(c.isalpha() for c in value)
-    for n in range(1, 26 if letters else 10):
-        out.append(((f"shift:{n}",), shift(value, n)))
-    return out
+    """Forward obfuscations of one canary value, searched for in every layer (lower case:
+    matching ignores case, so an upper-cased e-mail or name still matches)."""
+    out: list[tuple[tuple[str, ...], str]] = []
+    for form in _forms(value):
+        out += [((), form), (("reversed",), form[::-1])]
+        letters = any(c.isalpha() for c in form)
+        for n in range(1, 26 if letters else 10):
+            out.append(((f"shift:{n}",), shift(form, n)))
+    return [(chain, text.lower()) for chain, text in out]
 
 
-def find_canaries(haystack: str | bytes, canaries: Mapping[str, str]) -> list[Match]:
+@dataclass
+class Budget:
+    """Work shared by every :func:`find_canaries` call of one capture.
+
+    A hostile page can send thousands of large, deeply encoded requests; each search is
+    bounded, and this bounds their sum. ``exhausted`` is set once the budget ran out (the
+    caller notes it, so a partial search is never silent).
+    """
+
+    max_chars: int = 200_000_000
+    seconds: float | None = 30.0
+    spent: int = 0
+    exhausted: bool = False
+    _deadline: float | None = field(default=None, repr=False)
+
+    def __post_init__(self) -> None:
+        if self.seconds is not None:
+            self._deadline = time.monotonic() + self.seconds
+
+    def spend(self, chars: int) -> bool:
+        """Account for ``chars``; False (and ``exhausted``) once the budget is gone."""
+        if self.exhausted:
+            return False
+        self.spent += chars
+        late = self._deadline is not None and time.monotonic() > self._deadline
+        if self.spent > self.max_chars or late:
+            self.exhausted = True
+        return not self.exhausted
+
+
+def find_canaries(
+    haystack: str | bytes, canaries: Mapping[str, str], budget: Budget | None = None
+) -> list[Match]:
     """Every canary field found in ``haystack``, each with its shortest transform chain."""
     if isinstance(haystack, bytes):
         haystack = haystack[:MAX_HAYSTACK].decode("utf-8", errors="replace")
@@ -188,6 +255,8 @@ def find_canaries(haystack: str | bytes, canaries: Mapping[str, str]) -> list[Ma
     if not values or not haystack:
         return []
     variants = {k: _variants(v) for k, v in values.items()}
+    # Case-sensitive: the name "Canary ABC1" and the e-mail "canary-abc1@…" differ only in
+    # case and separators, and must not match each other.
     stripped = {k: _SEPARATORS.sub("", v) for k, v in values.items()}
     found: dict[str, Match] = {}
     queue: deque[tuple[str, tuple[str, ...]]] = deque([(haystack, ())])
@@ -199,18 +268,26 @@ def find_canaries(haystack: str | bytes, canaries: Mapping[str, str]) -> list[Ma
         if key in seen:
             continue
         seen.add(key)
+        if budget is not None and not budget.spend(len(text)):
+            break
         layers += 1
         chars += len(text)
+        lower = text.lower()
+        flat: str | None = None  # the layer without separators, computed once when needed
         for name, options in variants.items():
             if name in found:
                 continue
             for suffix, variant in options:
-                if variant in text:
+                if variant in lower:
                     found[name] = Match(name, chain + suffix)
                     break
             else:
                 core = stripped[name]
-                if len(core) >= MIN_VALUE_LENGTH and core in _SEPARATORS.sub("", text):
+                if len(core) < MIN_VALUE_LENGTH:
+                    continue
+                if flat is None:
+                    flat = _SEPARATORS.sub("", text)
+                if core in flat:
                     found[name] = Match(name, (*chain, "separators"))
         if len(found) == len(values) or len(chain) >= MAX_DEPTH:
             continue

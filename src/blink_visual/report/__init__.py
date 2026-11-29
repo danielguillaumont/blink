@@ -136,6 +136,10 @@ def _scope(project: Project, store: Store, now: datetime) -> dict[str, Any]:
     }
 
 
+REAL_USER_ROWS = 25
+"""Scripts and destinations listed per target in the real-user telemetry table."""
+
+
 def _real_users(project: Project, store: Store, target: TargetConfig) -> dict[str, Any] | None:
     """Real-user telemetry from ``blink collect``: volumes, and scripts seen in the field."""
     from ..capture.models import ScriptRecord
@@ -166,16 +170,23 @@ def _real_users(project: Project, store: Store, target: TargetConfig) -> dict[st
         entry = inventory.match(ScriptRecord(url=url, inline=False, frame_url=target.url))
         return bool(entry and entry.approved)
 
+    # Reports can be forged, so list only the top rows: scripts not in the inventory first,
+    # then by report count. The rest are counted.
+    ranked = sorted((approved(url), -count, url) for url, count in scripts.items())
+    script_rows = [{"url": u, "reports": -c, "approved": a} for a, c, u in ranked]
+    destination_rows = [
+        {"origin": o, "reports": n}
+        for o, n in sorted(destinations.items(), key=lambda item: (-item[1], item[0]))
+    ]
     volumes = summarize(rows)
     return {
         "window_days": days,
         "volumes": volumes,
         "reports": sum(volumes.values()),
-        "scripts": [
-            {"url": url, "reports": count, "approved": approved(url)}
-            for url, count in sorted(scripts.items())
-        ],
-        "destinations": [{"origin": o, "reports": n} for o, n in sorted(destinations.items())],
+        "scripts": script_rows[:REAL_USER_ROWS],
+        "scripts_more": max(0, len(script_rows) - REAL_USER_ROWS),
+        "destinations": destination_rows[:REAL_USER_ROWS],
+        "destinations_more": max(0, len(destination_rows) - REAL_USER_ROWS),
         "dropped": dropped(store, target.name, days=days),
     }
 

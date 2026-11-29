@@ -3,6 +3,8 @@ client (unit tests make no network calls); the live API call is opt-in and skipp
 
 from __future__ import annotations
 
+import base64
+import hashlib
 import json
 import os
 import sys
@@ -26,7 +28,9 @@ from blink_visual.explain import (
     build_payload,
     build_request,
     explain,
+    known_values,
     make_client,
+    request_sha256,
     strip_query,
 )
 from blink_visual.findings import Severity
@@ -118,6 +122,108 @@ def test_canary_values_never_survive_redaction(prefix, suffix):
         assert out.count(value) <= prefix.count(value) + suffix.count(value), (value, out)
 
 
+def test_redactor_covers_camel_case_keys_dict_keys_and_relative_urls():
+    r = Redactor()
+    out = r.value(
+        {
+            "accessToken": "opaque-1",
+            "csrfToken": "opaque-2",
+            "xAuthToken": "opaque-3",
+            "apiKey": "opaque-4",
+            "clientSecret": "opaque-5",
+            "privateKey": "opaque-6",
+            "https://evil.example/c?token=opaque-7": {"n": 1},
+            "seen_in": [
+                "//evil.example/c?cc=opaque-8#f",
+                "src=//cdn.evil.example:8443/x?y=opaque-9",
+            ],
+            "note": "call %2B99123456789 or +99123456789",
+            "tokens_seen": 4,  # an ordinary key that merely contains "token"
+        }
+    )
+    text = json.dumps(out)
+    for i in range(1, 10):
+        assert f"opaque-{i}" not in text, (i, text)
+    assert "https://evil.example/c?[redacted]" in out
+    assert out["seen_in"][0] == "//evil.example/c?[redacted]"
+    assert "99123456789" not in text
+    assert out["tokens_seen"] == 4
+    # A JavaScript comment is not a URL.
+    assert r.text("// keep this comment? yes") == "// keep this comment? yes"
+
+
+def _encoded_forms(value: str) -> dict[str, str]:
+    raw = value.encode()
+    return {
+        "base64": base64.b64encode(raw).decode(),
+        "base64url": base64.urlsafe_b64encode(raw).decode().rstrip("="),
+        "hex": raw.hex(),
+        "nested base64": base64.b64encode(base64.b64encode(raw)).decode(),
+        "base64 json": base64.b64encode(json.dumps({"cc": value, "n": 1}).encode()).decode(),
+    }
+
+
+def test_encoded_canaries_are_removed_by_shape_without_knowing_them():
+    """The production path: a stored finding's canary values are unknown (never stored)."""
+    for _ in range(10):
+        c = Canary.generate()
+        for value in (c.pan, c.email, c.name, c.phone):
+            for how, encoded in _encoded_forms(value).items():
+                out = Redactor().text(f'beacon("{encoded}")')
+                assert encoded not in out, (how, value, out)
+                assert "[encoded-canary]" in out, (how, value, out)
+
+
+def test_known_values_remove_short_and_reversed_canaries_too():
+    c = Canary.generate()
+    r = Redactor(canaries=tuple(c.values().values()))
+    text = (
+        f"cvc={c.cvc}&exp={c.expiry}&exp2={c.expiry.replace('/', '%2F')} "
+        f"rev={c.pan[::-1]} hex={c.pan.encode().hex()}"
+    )
+    out = r.text(text)
+    for value in (c.cvc, c.expiry, c.expiry.replace("/", "%2F"), c.pan[::-1]):
+        assert value not in out, (value, out)
+    # Short values are removed as whole tokens only: a longer number survives.
+    assert Redactor(canaries=("737",)).text("id 17372 and 737") == "id 17372 and [canary]"
+
+
+@settings(max_examples=80, deadline=None)
+@given(prefix=st.text(max_size=40), suffix=st.text(max_size=40))
+def test_shaped_canary_values_never_survive_redaction_unknown(prefix, suffix):
+    """As the CLI runs it: no canaries passed. Every value with a distinctive shape (the card
+    number, e-mail, name, postcode, phone) must still disappear. The CVC and expiry have no
+    distinctive shape; they are covered when the values are known (test above)."""
+    c = Canary.generate()
+    values = (c.pan, c.email, c.name, c.postcode, c.phone)
+    blob = {"evidence": {"body": prefix + " | ".join(values) + suffix}}
+    out = Redactor().value(blob)["evidence"]["body"]
+    for value in values:
+        assert out.count(value) <= prefix.count(value) + suffix.count(value), (value, out)
+
+
+def test_known_values_come_from_the_targets_test_data(tmp_path, monkeypatch):
+    monkeypatch.setenv("BLINK_TEST_SHOP_PASSWORD", "hunter2-not-real")
+    target = {
+        "name": "checkout",
+        "url": PAGE,
+        "test_data": {
+            "email": "qa.buyer@shop.example",
+            "password": "{{env.BLINK_TEST_SHOP_PASSWORD}}",
+            "country": "US",
+            "card": "{{canary.pan}}",
+        },
+    }
+    (tmp_path / "blink.yaml").write_text(yaml.safe_dump({"targets": [target]}), "utf-8")
+    project = Project.load(tmp_path / "blink.yaml")
+    values = known_values(project, "checkout")
+    assert "qa.buyer@shop.example" in values and "hunter2-not-real" in values
+    assert "US" not in values  # too short to remove safely
+    assert known_values(project, "other") == ()
+    out = Redactor(canaries=values).text("login hunter2-not-real as qa.buyer@shop.example")
+    assert "hunter2" not in out and "qa.buyer" not in out
+
+
 # -- payload and request -----------------------------------------------------------------
 @pytest.fixture
 def project(tmp_path):
@@ -190,6 +296,10 @@ def test_payload_errors(project):
             build_payload(project, store, "abc")
         with pytest.raises(BlinkError, match="no finding"):
             build_payload(project, store, "f" * 16)
+        # LIKE wildcards would match any finding; ids are hex only.
+        for pattern in ("%%%%%%%%", "________", "%" + _finding_id(project)):
+            with pytest.raises(BlinkError, match="no finding"):
+                build_payload(project, store, pattern)
 
 
 def test_request_shape():
@@ -240,6 +350,18 @@ def test_explain_with_fake_client(project):
     sent = json.dumps(client.requests[0]["messages"])
     assert "abc123SECRET" not in sent and "4111111111111111" not in sent
     assert record.payload["payload_sha256"] == result.payload_sha256
+    # The digest covers the whole request (model, system prompt, parameters), not only the
+    # finding: a different model or prompt gives a different digest.
+    request = client.requests[0]
+    assert result.payload_sha256 == request_sha256(request)
+    assert (
+        result.payload_sha256
+        == hashlib.sha256(
+            json.dumps(request, sort_keys=True, ensure_ascii=False, default=str).encode()
+        ).hexdigest()
+    )
+    assert request_sha256({**request, "model": "other"}) != result.payload_sha256
+    assert request_sha256({**request, "system": "other"}) != result.payload_sha256
     assert record.payload["finding"] == fid
     with project.open_store() as store:  # advisory: severity untouched
         row = store.db.query_one(
@@ -291,6 +413,7 @@ def test_cli_dry_run_sends_nothing(project, capsys, monkeypatch):
     captured = capsys.readouterr()
     shown = json.loads(captured.out)
     assert shown["model"] == "claude-opus-5-5" and shown["payload"]["script_diff"]
+    assert shown["request_sha256"] == request_sha256(build_request(shown["payload"], AiConfig()))
     assert "abc123SECRET" not in captured.out
     assert "nothing was sent" in captured.err
 

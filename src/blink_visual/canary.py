@@ -66,3 +66,11 @@ class Canary:
 
     def values(self) -> dict[str, str]:
         return asdict(self)
+
+    def stored_redactions(self) -> frozenset[str]:
+        """What is removed from URLs Blink stores (HAR, request list): the card number, the
+        phone number and the random token in the name, e-mail and postcode. The CVC and expiry
+        are too short to redact without mangling unrelated URLs."""
+        return frozenset(
+            {self.pan, self.phone, self.phone.lstrip("+"), self.token, self.token.upper()}
+        )

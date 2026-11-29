@@ -11,10 +11,9 @@ import re
 from collections.abc import Iterable, Iterator
 from dataclasses import dataclass
 from typing import Any
-from urllib.parse import urlsplit, urlunsplit
 
 from ..errors import BlinkError
-from . import sri_to_hex
+from . import is_public_suffix, normalize_url, sri_to_hex
 from .db import Ioc
 
 FORMATS = ("auto", "text", "csv", "misp")
@@ -77,14 +76,8 @@ def classify(raw: str, hint: str | None = None) -> tuple[str, str] | None:
         if kind:
             return None
     if kind in ("", "url") and re.match(r"^(https?|wss?)://", lower):
-        try:
-            parts = urlsplit(value)
-        except ValueError:
-            return None
-        if not parts.hostname:
-            return None
-        netloc = parts.hostname + (f":{parts.port}" if parts.port else "")
-        return "url", urlunsplit((parts.scheme.lower(), netloc, parts.path or "/", "", ""))
+        url = normalize_url(value)
+        return None if url is None else ("url", url)
     if kind in ("", "ip"):
         try:
             return "ip", str(ipaddress.ip_address(value.strip("[]")))
@@ -93,7 +86,8 @@ def classify(raw: str, hint: str | None = None) -> tuple[str, str] | None:
                 return None
     if kind in ("", "domain"):
         domain = lower.rstrip(".").removeprefix("*.")
-        if _DOMAIN.match(domain):
+        # A public suffix ("co.uk") would match every site under it: never a usable indicator.
+        if _DOMAIN.match(domain) and not is_public_suffix(domain):
             return "domain", domain
     return None
 

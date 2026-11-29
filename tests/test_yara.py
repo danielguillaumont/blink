@@ -21,7 +21,7 @@ from blink_visual.errors import ConfigError
 from blink_visual.findings import Severity
 from blink_visual.inventory import Inventory, approve, entry_for
 from blink_visual.jsanalysis import yara_scan
-from blink_visual.jsanalysis.yara_scan import YaraRules, looks_obfuscated
+from blink_visual.jsanalysis.yara_scan import YaraRules
 from blink_visual.project import Project
 from blink_visual.rules import RuleEngine
 from blink_visual.scan import yara_rules
@@ -146,11 +146,6 @@ def test_missing_yara_python_disables_matching(monkeypatch):
     assert YaraRules.load() is None
 
 
-def test_looks_obfuscated():
-    assert looks_obfuscated(ENCODED_SEND)
-    assert not looks_obfuscated(FIELD_AND_SEND)
-
-
 def test_project_yara_config(tmp_path):
     (tmp_path / "rules").mkdir()
     (tmp_path / "blink.yaml").write_text(
@@ -238,3 +233,71 @@ def test_new_script_carries_deobfuscation_evidence(store):
     assert "string_array" in deob["steps"] and deob["strings_resolved"] == 19
     assert b'document.title = "Welcome back"' in store.get_blob(deob["blob"])
     assert finding.attributes["deobfuscated"] is True
+
+
+def test_raw_and_deobfuscated_matches_are_united(store, rules):
+    # The raw text matches the medium rule; only the deobfuscated text (window.eval(atob(...)))
+    # matches the high one. Matching used to stop at the raw match.
+    hidden_eval = 'window["' + "ev" + "al" + '"](at' + "ob(x));\n"
+    both = _script(store, "https://cdn.example/d.js", FIELD_AND_SEND + hidden_eval)
+    found = {f.attributes["rule"]: f for f in _findings(store, [both], rules)}
+    assert found["Blink_PaymentField_And_Exfil_API"].attributes["matched_on"] == "raw"
+    assert found["Blink_Eval_Of_Decoded_String"].attributes["matched_on"] == "deobfuscated"
+    assert found["Blink_Eval_Of_Decoded_String"].severity == Severity.HIGH
+
+
+class FailingRules:
+    """Raises like yara-python does on a timeout, for one script only."""
+
+    sources = (Path("x.yar"),)
+
+    def __init__(self, poison: bytes) -> None:
+        self.poison = poison
+
+    def match(self, data: bytes):
+        if self.poison in data:
+            raise yara_scan_error("internal error: 30")
+        return [yara_scan.YaraMatch("Shop_Marker", "user:shop", {"severity": "low"})]
+
+
+def yara_scan_error(message: str) -> Exception:
+    import yara
+
+    return yara.TimeoutError(message)
+
+
+def test_a_yara_error_on_one_script_keeps_every_other_finding(store):
+    poisoned = _script(store, "https://cdn.example/slow.js", "var slow = 'POISON';")
+    fine = _script(store, "https://cdn.example/ok.js", BENIGN[0])
+    ctx = replace(
+        helpers.context(store, snapshot(scripts=()), snapshot(scripts=(poisoned, fine))),
+        yara=FailingRules(b"POISON"),
+    )
+    found = RuleEngine().grade_all(ScriptsDetector().detect(ctx))
+    by_type = {}
+    for finding in found:
+        by_type.setdefault(finding.change_type, []).append(finding)
+    assert len(by_type["added"]) == 2  # the per-script checks still ran
+    (error,) = by_type["yara_error"]
+    assert error.subject == "https://cdn.example/slow.js#yara"
+    assert error.severity == Severity.MEDIUM
+    assert error.evidence["errors"] == [{"on": "raw", "error": "TimeoutError: internal error: 30"}]
+    (match,) = by_type["yara_match"]
+    assert match.subject.startswith("https://cdn.example/ok.js#")
+
+
+def test_a_deobfuscation_that_ran_out_of_time_is_noted(store, monkeypatch):
+    from blink_visual.detect import scripts as scripts_module
+    from blink_visual.jsanalysis.deobfuscate import Deobfuscated
+
+    note = "time budget of 8s ran out during 'string_array'; later steps skipped"
+    monkeypatch.setattr(
+        scripts_module,
+        "deobfuscate_cached",
+        lambda digest, body: Deobfuscated(body.decode(), (), 0, (note,)),
+    )
+    added = _script(store, "https://cdn.example/big.js", BENIGN[0])
+    ctx = helpers.context(store, snapshot(scripts=()), snapshot(scripts=(added,)))
+    (finding,) = [f for f in ScriptsDetector().detect(ctx) if f.change_type == "added"]
+    assert finding.evidence["deobfuscation"] == {"steps": [], "notes": [note]}
+    assert "deobfuscated" not in finding.attributes
