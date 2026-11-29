@@ -122,7 +122,7 @@ HOOKS_JS = r"""
   };
   const noteRead = (el, kind, via) => {
     const who = callers();
-    const key = [blinkDescribe(el), kind, via, who.urls.join(' ')].join('|');
+    const key = [blinkDescribe(el), kind, via, who.evaluated, who.urls.join(' ')].join('|');
     const entry = reads.get(key);
     if (entry) { entry.count += 1; return; }
     if (reads.size >= MAX) return;
@@ -135,7 +135,7 @@ HOOKS_JS = r"""
   const noteSend = (api, url) => {
     const who = callers();
     const dest = resolve(url);
-    const key = [api, dest.split(/[?#]/)[0], who.urls.join(' ')].join('|');
+    const key = [api, dest.split(/[?#]/)[0], who.evaluated, who.urls.join(' ')].join('|');
     const entry = sends.get(key);
     if (entry) { entry.count += 1; return; }
     if (sends.size >= MAX) return;
@@ -194,16 +194,16 @@ HOOKS_JS = r"""
   }
   if (window.XMLHttpRequest) {
     const proto = window.XMLHttpRequest.prototype;
-    const open = proto.open, send = proto.send;
+    const originalOpen = proto.open, originalSend = proto.send;
     const targets = new WeakMap();
     proto.open = disguise(function open(method, url) {
       quiet(() => targets.set(this, url));
-      return open.apply(this, arguments);
-    }, open);
+      return originalOpen.apply(this, arguments);
+    }, originalOpen);
     proto.send = disguise(function send(body) {
       quiet(() => noteSend('xhr', targets.get(this) || ''));
-      return send.apply(this, arguments);
-    }, send);
+      return originalSend.apply(this, arguments);
+    }, originalSend);
   }
   if (window.Navigator && Navigator.prototype.sendBeacon) {
     const original = Navigator.prototype.sendBeacon;

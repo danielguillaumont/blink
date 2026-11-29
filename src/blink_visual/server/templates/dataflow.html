@@ -1,0 +1,56 @@
+{% extends "base.html" %}
+{% block title %}Data flow · run {{ run.id }}{% endblock %}
+{% block content %}
+<h1>Data flow · run <code>{{ run.id }}</code></h1>
+<p class="muted"><a href="/runs/{{ run.id }}">Findings</a> · <strong>Data flow</strong></p>
+<p class="muted">Blink typed unique test values (a canary, never real card data) into the checkout and watched which scripts read payment fields and where data was sent. Field values and request bodies are never stored.</p>
+{% for s in sections %}
+<section class="dataflow">
+  <h2>{{ s.target }} [{{ s.profile }}]</h2>
+  {% if not s.record %}
+  <p class="empty">Data-flow tracing was not enabled for this capture. Set <code>dataflow: {enabled: true}</code> on the target.</p>
+  {% else %}
+  {% for f in s.findings %}
+  <p><span class="badge {{ f.severity }}">{{ f.severity }}</span> <a href="/findings/{{ run.id }}/{{ f.id }}">{{ f.title }}</a></p>
+  {% endfor %}
+  {% set d = s.diagram %}
+  <svg class="flow" role="img" aria-label="Data flow: fields, scripts and destinations" viewBox="0 0 {{ d.width }} {{ d.height }}" width="100%" xmlns="http://www.w3.org/2000/svg">
+    <defs><marker id="arrow-{{ loop.index }}" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#6b7280"/></marker></defs>
+    {% for name, x in d.lanes %}<text x="{{ x }}" y="22" font-size="13" font-weight="600" fill="#374151">{{ name }}</text>{% endfor %}
+    {% set outer = loop.index %}
+    {% for l in d.lines %}
+    <line x1="{{ l.x1 }}" y1="{{ l.y1 }}" x2="{{ l.x2 }}" y2="{{ l.y2 }}" stroke="{{ '#b91c1c' if l.alert else '#9ca3af' }}" stroke-width="{{ 2.5 if l.alert else 1.5 }}" marker-end="url(#arrow-{{ outer }})"/>
+    <text x="{{ l.lx }}" y="{{ l.ly }}" font-size="11" text-anchor="middle" fill="{{ '#b91c1c' if l.alert else '#4b5563' }}">{{ l.label }}</text>
+    {% endfor %}
+    {% for n in d.nodes %}
+    <g><title>{{ n.title }}</title>
+      <rect x="{{ n.x }}" y="{{ n.y }}" width="{{ d.node_w }}" height="{{ d.node_h }}" rx="6" fill="#ffffff" stroke="#d1d5db"/>
+      <text x="{{ n.x + 8 }}" y="{{ n.y + 21 }}" font-size="11" fill="#111827">{{ n.label }}</text></g>
+    {% endfor %}
+  </svg>
+  <h3>Canary matches ({{ s.record.matches|length }})</h3>
+  {% if s.record.matches %}
+  <table><thead><tr><th>Canary field</th><th>Destination</th><th>Where</th><th>Transform chain</th><th>Sent by</th></tr></thead><tbody>
+  {% for m in s.record.matches %}
+    <tr><td>{{ m.field }}</td><td><code>{{ m.destination }}</code></td><td>{{ m.location }} ({{ m.method }} {{ m.resource_type }})</td><td><code>{{ m.chain|join(' → ') or 'raw' }}</code></td><td>{% for sc in m.scripts %}<code>{{ sc }}</code><br>{% else %}<span class="muted">network layer only</span>{% endfor %}</td></tr>
+  {% endfor %}</tbody></table>
+  {% else %}<p class="empty">No canary value left the page.</p>{% endif %}
+  <h3>Field reads ({{ s.record.reads|length }})</h3>
+  {% if s.record.reads %}
+  <table><thead><tr><th>Field</th><th>Kind</th><th>Scripts on the stack</th><th>Via</th><th>Count</th></tr></thead><tbody>
+  {% for r in s.record.reads %}
+    <tr><td><code>{{ r.field }}</code></td><td>{{ r.kind }}</td><td>{% for sc in r.scripts %}<code>{{ sc }}</code><br>{% else %}<span class="muted">unknown</span>{% endfor %}{% if r.evaluated %}<span class="muted">via eval</span>{% endif %}</td><td>{{ r.via }}</td><td>{{ r.count }}</td></tr>
+  {% endfor %}</tbody></table>
+  {% else %}<p class="empty">No script read a watched field.</p>{% endif %}
+  <h3>Outgoing calls ({{ s.record.sends|length }})</h3>
+  {% if s.record.sends %}
+  <table><thead><tr><th>API</th><th>Destination</th><th>Scripts on the stack</th><th>Count</th></tr></thead><tbody>
+  {% for c in s.record.sends %}
+    <tr><td>{{ c.api }}</td><td><code>{{ c.destination }}</code></td><td>{% for sc in c.scripts %}<code>{{ sc }}</code><br>{% endfor %}</td><td>{{ c.count }}</td></tr>
+  {% endfor %}</tbody></table>
+  {% endif %}
+  <p class="muted">Filled: {{ s.record.filled|join(', ') or 'nothing' }} · {{ s.record.inspected }} requests and frames searched{% for n in s.record.notes %} · {{ n }}{% endfor %}</p>
+  {% endif %}
+</section>
+{% endfor %}
+{% endblock %}

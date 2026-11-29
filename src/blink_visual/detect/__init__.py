@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from ..findings import Finding
 from .base import DetectionContext, Detector
+from .dataflow import DataflowDetector
 from .dom import DomDetector
 from .forms import FormsDetector
 from .headers import HeadersDetector
@@ -24,6 +25,7 @@ DETECTORS: tuple[Detector, ...] = (
     VisualDetector(),
     TlsDetector(),
     InventoryDetector(),
+    DataflowDetector(),
 )
 
 

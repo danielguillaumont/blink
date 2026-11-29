@@ -145,8 +145,8 @@ class DataflowSession:
                 continue
             try:
                 raw = frame.evaluate(expression)
-            except Exception:
-                continue
+            except Exception:  # a frame that navigated away or was detached meanwhile
+                raw = None
             if not raw:
                 continue
             try:
@@ -187,7 +187,9 @@ class DataflowSession:
             places: list[tuple[str, str | bytes]] = [("url", item.url)]
             places += [(f"header:{k.lower()}", v) for k, v in item.headers.items()]
             if item.body:
-                places.append(("websocket" if item.resource_type == "websocket" else "body", item.body))
+                places.append(
+                    ("websocket" if item.resource_type == "websocket" else "body", item.body)
+                )
             for location, haystack in places:
                 for match in find_canaries(haystack, values):
                     key = (match.field, destination, location)
@@ -212,7 +214,7 @@ def _strings(value: Any) -> tuple[str, ...]:
 
 
 def _merge_reads(raw: list[dict[str, Any]]) -> tuple[FieldRead, ...]:
-    merged: dict[tuple[str, str, str, tuple[str, ...], str], FieldRead] = {}
+    merged: dict[tuple[str, str, str, tuple[str, ...], str, bool], FieldRead] = {}
     for item in raw:
         kind = str(item.get("kind") or "")
         if not kind:
@@ -227,7 +229,7 @@ def _merge_reads(raw: list[dict[str, Any]]) -> tuple[FieldRead, ...]:
             count=int(item.get("count") or 1),
             at_ms=int(item.get("t") or 0),
         )
-        key = (read.field, read.kind, read.via, read.scripts, read.frame_url)
+        key = (read.field, read.kind, read.via, read.scripts, read.frame_url, read.evaluated)
         if key in merged:
             old = merged[key]
             read = FieldRead(**{**old.__dict__, "count": old.count + read.count})

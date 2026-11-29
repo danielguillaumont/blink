@@ -50,6 +50,8 @@ server = [
     "apscheduler>=3.10,<4",
     "prometheus-client>=0.20,<1",
     "structlog>=24",
+    # WebSocket support for the lab sink (canary_ws_hex scenario).
+    "websockets>=13",
 ]
 # Microsoft Sentinel sink (Logs Ingestion API).
 sentinel = ["azure-identity>=1.17,<2", "azure-monitor-ingestion>=1.0,<2"]
@@ -133,6 +135,8 @@ ignore = [
 "app.py" = ["S", "E501", "E741"]
 # 1.0 engine is API-stable; keep its source as shipped.
 "src/blink_visual/analysis.py" = ["B905"]
+# In-page instrumentation JavaScript reads best on long lines.
+"src/blink_visual/dataflow/hooks.py" = ["E501"]
 
 [tool.ruff.format]
 quote-style = "double"

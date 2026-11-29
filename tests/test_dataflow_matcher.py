@@ -60,7 +60,9 @@ def test_encoded_canary_is_always_found(field, obfuscation, encodings, prefix, a
 )
 def test_match_records_the_transform_chain(chain, expected):
     values = canary().values()
-    matches = find_canaries("x=" + encode(values["email"], chain) + "&y=1", {"email": values["email"]})
+    matches = find_canaries(
+        "x=" + encode(values["email"], chain) + "&y=1", {"email": values["email"]}
+    )
     assert matches == [Match("email", expected)]
 
 
@@ -80,7 +82,7 @@ def test_url_safe_base64_is_labelled():
 def test_short_values_and_other_data_are_never_matched():
     values = canary().values()
     assert len(values["cvc"]) < MIN_VALUE_LENGTH
-    assert find_canaries('{"cvc":"%s"}' % values["cvc"], {"cvc": values["cvc"]}) == []
+    assert find_canaries(json.dumps({"cvc": values["cvc"]}), {"cvc": values["cvc"]}) == []
     other = Canary.generate().values()
     assert find_canaries(json.dumps(other), {"pan": values["pan"], "email": values["email"]}) == []
     assert find_canaries('{"ping":1}', values) == []

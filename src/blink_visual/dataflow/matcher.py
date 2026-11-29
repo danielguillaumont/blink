@@ -156,17 +156,13 @@ def _decodings(text: str) -> list[tuple[str, str]]:
         decoded = _ESCAPE.sub(_unescape, text)
         if decoded != text:
             found.append(("json", decoded))
-    runs = 0
-    for match in _B64_RUN.finditer(text):
+    for runs, match in enumerate(_B64_RUN.finditer(text)):
         if runs >= MAX_RUNS_PER_LAYER:
             break
-        runs += 1
         found.extend(_b64(match.group(0)))
-    runs = 0
-    for match in _HEX_RUN.finditer(text):
+    for runs, match in enumerate(_HEX_RUN.finditer(text)):
         if runs >= MAX_RUNS_PER_LAYER:
             break
-        runs += 1
         decoded_text = _printable(bytes.fromhex(match.group(0)))
         if decoded_text is not None:
             found.append(("hex", decoded_text))

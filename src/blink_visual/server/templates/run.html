@@ -4,6 +4,7 @@
 <h1>Run <code>{{ run.id }}</code></h1>
 <p class="muted">{{ run.kind }} · {{ run.started_at }} → {{ run.finished_at }} · {{ run.status }}
   {% if run.max_severity %}· <span class="badge {{ run.max_severity }}">{{ run.max_severity }}</span>{% endif %}</p>
+<p class="muted"><strong>Findings</strong> · <a href="/runs/{{ run.id }}/dataflow">Data flow</a></p>
 {% if results %}
 <table>
   <thead><tr><th>Target</th><th>Profile</th><th>Status</th><th>Baseline</th><th>Current</th></tr></thead>
