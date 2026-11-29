@@ -1,0 +1,106 @@
+# Real-world validation stack (Phase 22): WordPress + WooCommerce + MariaDB on loopback only.
+#
+#   python deploy/realworld/validate.py              # up, provision, learn, scan every scenario
+#   docker compose -f deploy/realworld/docker-compose.yml up -d --wait
+#   docker compose -f deploy/realworld/docker-compose.yml run --rm wpcli provision
+#
+# Every published port binds 127.0.0.1. The store has no real payment gateway: the bundled
+# "Blink test card" gateway (plugins/blink-test-gateway) renders card inputs and refuses every
+# order. Tamper scenarios are inert fixtures switched by a mu-plugin (wp option blink_lab_scenario).
+#
+# Origins seen by the browser:
+#   http://127.0.0.1:8090  the store (WordPress)
+#   http://127.0.0.1:8091  "cdn": a third party the store uses on purpose (approved analytics.js)
+#   http://127.0.0.1:8092  "attacker": inert tamper fixtures and a sink that answers 204
+name: blink-realworld
+
+x-wp-env: &wp-env
+  WORDPRESS_DB_HOST: db
+  WORDPRESS_DB_USER: wordpress
+  # A throwaway password for a loopback-only lab database (not a secret).
+  WORDPRESS_DB_PASSWORD: blink-lab-db  # nosec
+  WORDPRESS_DB_NAME: wordpress
+  WORDPRESS_CONFIG_EXTRA: |
+    define('WP_ENVIRONMENT_TYPE', 'local');
+    define('DISABLE_WP_CRON', true);
+    define('AUTOMATIC_UPDATER_DISABLED', true);
+    define('WP_HTTP_BLOCK_EXTERNAL', getenv('BLINK_WP_OFFLINE') === '1');
+    define('WP_ACCESSIBLE_HOSTS', '127.0.0.1,localhost');
+
+services:
+  db:
+    image: mariadb:11.4
+    environment:
+      MARIADB_DATABASE: wordpress
+      MARIADB_USER: wordpress
+      MARIADB_PASSWORD: blink-lab-db  # nosec
+      MARIADB_RANDOM_ROOT_PASSWORD: "1"
+    volumes:
+      - db:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+
+  wordpress:
+    image: wordpress:7.1.5-php8.3-apache
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      <<: *wp-env
+      BLINK_WP_OFFLINE: "1"
+    ports:
+      - "127.0.0.1:${BLINK_WP_PORT:-8090}:80"
+    volumes:
+      - wp:/var/www/html
+      - ./mu-plugins/blink-lab-tamper.php:/var/www/html/wp-content/mu-plugins/blink-lab-tamper.php:ro
+      - ./plugins/blink-test-gateway:/var/www/html/wp-content/plugins/blink-test-gateway:ro
+    healthcheck:
+      test: ["CMD", "php", "-r", "exit(@file_get_contents('http://127.0.0.1/wp-includes/images/blank.gif') === false ? 1 : 0);"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+
+  # One-shot WP-CLI: `run --rm wpcli provision`, `run --rm wpcli scenario <name> [canary]`,
+  # or any `wp` command (`run --rm wpcli wp option get blink_lab_scenario`).
+  wpcli:
+    image: wordpress:cli-2.12.0-php8.3
+    profiles: ["tools"]
+    user: "33:33"
+    depends_on:
+      wordpress:
+        condition: service_healthy
+    environment:
+      <<: *wp-env
+      BLINK_WP_URL: "http://127.0.0.1:${BLINK_WP_PORT:-8090}"
+      BLINK_CDN_ORIGIN: "http://127.0.0.1:${BLINK_CDN_PORT:-8091}"
+      BLINK_ATTACKER_ORIGIN: "http://127.0.0.1:${BLINK_ATTACKER_PORT:-8092}"
+      HOME: /tmp
+    volumes:
+      - wp:/var/www/html
+      - ./mu-plugins/blink-lab-tamper.php:/var/www/html/wp-content/mu-plugins/blink-lab-tamper.php:ro
+      - ./plugins/blink-test-gateway:/var/www/html/wp-content/plugins/blink-test-gateway:ro
+      - ./wpcli.sh:/usr/local/bin/blink-wpcli:ro
+    entrypoint: ["sh", "/usr/local/bin/blink-wpcli"]
+
+  cdn:
+    image: nginx:1.29-alpine
+    ports:
+      - "127.0.0.1:${BLINK_CDN_PORT:-8091}:80"
+    volumes:
+      - ./thirdparty/nginx.conf:/etc/nginx/conf.d/default.conf:ro
+      - ./thirdparty/cdn:/srv:ro
+
+  attacker:
+    image: nginx:1.29-alpine
+    ports:
+      - "127.0.0.1:${BLINK_ATTACKER_PORT:-8092}:80"
+    volumes:
+      - ./thirdparty/nginx.conf:/etc/nginx/conf.d/default.conf:ro
+      - ./thirdparty/attacker:/srv:ro
+
+volumes:
+  db:
+  wp:

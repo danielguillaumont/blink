@@ -19,3 +19,5 @@ docker/* text eol=lf
 # Vendored files are pinned by SRI hash; never convert their bytes.
 src/blink_visual/server/static/swagger-ui* -text linguist-vendored
 src/blink_visual/server/static/htmx* -text linguist-vendored
+*.php text eol=lf
+deploy/realworld/** text eol=lf

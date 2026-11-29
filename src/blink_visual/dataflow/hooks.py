@@ -55,6 +55,7 @@ const BLINK_NAME_RULES = [
   [/post.?code|postal|\bzip/i, 'postcode'],
   [/phone|\btel\b|mobile/i, 'phone'],
 ];
+const BLINK_CARD_KINDS = new Set(['pan', 'cvc', 'expiry', 'cardholder']);
 const BLINK_SKIP_TYPES = new Set(['hidden', 'submit', 'button', 'reset', 'image', 'checkbox',
   'radio', 'file', 'range', 'color']);
 const blinkKindOf = (el, extra) => {
@@ -70,10 +71,15 @@ const blinkKindOf = (el, extra) => {
   for (let i = tokens.length - 1; i >= 0; i--) {
     if (BLINK_AUTOCOMPLETE[tokens[i]]) return BLINK_AUTOCOMPLETE[tokens[i]];
   }
-  if (type === 'email') return 'email';
-  if (type === 'tel') return 'phone';
   const label = [el.getAttribute('name'), el.id, el.getAttribute('data-elements-stable-field-name')]
     .filter(Boolean).join(' ');
+  // Card fields first: card forms often use type="tel" for the number and CVC (WooCommerce's
+  // card form does, with autocomplete="off" on the CVC), which must not make them phone fields.
+  for (const [pattern, kind] of BLINK_NAME_RULES) {
+    if (BLINK_CARD_KINDS.has(kind) && pattern.test(label)) return kind;
+  }
+  if (type === 'email') return 'email';
+  if (type === 'tel') return 'phone';
   for (const [pattern, kind] of BLINK_NAME_RULES) {
     if (pattern.test(label)) return kind;
   }

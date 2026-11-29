@@ -5,6 +5,7 @@ A snapshot never contains cookie values, ``Authorization`` headers or form field
 
 from __future__ import annotations
 
+import hashlib
 from dataclasses import dataclass, field
 from urllib.parse import urlsplit
 
@@ -12,9 +13,15 @@ SNAPSHOT_SCHEMA_VERSION = 1
 
 
 def origin_of(url: str | None) -> str | None:
-    """``scheme://host[:port]`` for http(s)/ws(s) URLs, else ``None``."""
+    """``scheme://host[:port]`` for http(s)/ws(s) URLs, else ``None``.
+
+    A ``blob:`` URL has the origin of the document that created it (``blob:https://a/UUID``
+    belongs to ``https://a``), as in the URL standard.
+    """
     if not url:
         return None
+    if url[:5].lower() == "blob:":
+        return origin_of(url[5:])
     parts = urlsplit(url)
     if parts.scheme not in {"http", "https", "ws", "wss"} or not parts.hostname:
         return None
@@ -25,6 +32,21 @@ def origin_of(url: str | None) -> str | None:
         host = f"[{host}]"
     suffix = f":{port}" if port is not None and port != default else ""
     return f"{parts.scheme}://{host}{suffix}"
+
+
+def stable_script_url(url: str, body: bytes | None) -> str:
+    """A capture-independent identity for a script URL.
+
+    ``blob:`` URLs carry a random UUID that changes on every page load (WordPress's emoji
+    loader creates one for a Worker on every page), so the same code would be a new script in
+    every capture. They are identified by their creator's origin and their content instead:
+    ``blob:https://shop.example/sha256-<16 hex>``. Different code still gets a different key.
+    """
+    if url[:5].lower() != "blob:":
+        return url
+    origin = origin_of(url) or "null"
+    tag = f"sha256-{hashlib.sha256(body).hexdigest()[:16]}" if body is not None else "unloaded"
+    return f"blob:{origin}/{tag}"
 
 
 @dataclass(frozen=True)
@@ -317,7 +339,7 @@ class Snapshot:
     iframes: tuple[IframeRecord, ...]
     cookies: tuple[CookieRecord, ...]
     blobs: dict[str, str]
-    """Role → sha256 blob digest: ``dom``, ``screenshot``, ``region_screenshot``, ``har``."""
+    """Role â†’ sha256 blob digest: ``dom``, ``screenshot``, ``region_screenshot``, ``har``."""
     tls: TlsInfo | None = None
     payment_region: RegionCapture | None = None
     masks: tuple[Box, ...] = ()
