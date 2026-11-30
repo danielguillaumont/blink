@@ -133,6 +133,9 @@ h4 {
 p {
   margin: 0 0 1em;
 }
+[hidden] {
+  display: none !important;
+}
 .sr-only {
   position: absolute !important;
   width: 1px;
@@ -177,6 +180,23 @@ p {
   background-size: 40px 40px;
 }
 
+figure {
+  margin: 0;
+}
+/* Grid children may shrink below their content (long commands, hashes, tables scroll inside). */
+.hero-grid > *,
+.look-grid > *,
+.compare-grid > *,
+.doc-part > *,
+.foot-grid > *,
+.measure-grid > *,
+.limits-grid > *,
+.spot-grid > *,
+.follow-stage > *,
+.stage > *,
+.findings > * {
+  min-width: 0;
+}
 .wrap {
   width: 100%;
   max-width: calc(var(--max) + 2 * var(--gutter));
@@ -602,7 +622,7 @@ section {
 }
 .pair .tag {
   position: absolute;
-  top: 10px;
+  bottom: 10px;
   z-index: 2;
   font: 600 0.72rem/1 var(--font-mono);
   letter-spacing: 0.04em;
@@ -721,6 +741,11 @@ section {
     gap: 56px;
   }
 }
+.look-pair {
+  margin: 0;
+  display: grid;
+  gap: 10px;
+}
 .look-grid .pair {
   aspect-ratio: var(--ratio, 16 / 9);
 }
@@ -750,6 +775,12 @@ section {
   color: var(--on-accent);
   padding: 2px 8px;
   border-radius: var(--radius-sm);
+}
+.mask-note {
+  display: block;
+  margin: 6px 0 0;
+  font-size: 0.82rem;
+  color: var(--muted);
 }
 .pci {
   font-size: 0.95rem;
@@ -1127,6 +1158,15 @@ section {
   align-items: center;
   margin-top: 16px;
 }
+@media (max-width: 559px) {
+  .step-controls {
+    flex-wrap: wrap;
+  }
+  .step-controls .replay-label {
+    order: 3;
+    flex-basis: 100%;
+  }
+}
 .cardform {
   display: grid;
   gap: 10px;
@@ -1180,6 +1220,13 @@ section {
 }
 .kv dt {
   color: var(--muted);
+}
+.inv-meta {
+  display: block;
+  margin-top: 4px;
+  font-size: 0.72rem;
+  color: var(--muted);
+  overflow-wrap: anywhere;
 }
 .kv dd {
   margin: 0;
@@ -1235,6 +1282,7 @@ pre.code .c {
   color: var(--muted);
 }
 .note {
+  margin: 14px 0 0;
   font-size: 0.85rem;
   color: var(--muted);
   border-left: 3px solid var(--line-strong);
@@ -1243,6 +1291,7 @@ pre.code .c {
 
 /* -- spot -------------------------------------------------------------------------------- */
 .spot-grid {
+  position: relative;
   display: grid;
   gap: 16px;
 }
@@ -1264,7 +1313,7 @@ pre.code .c {
 }
 .shot .tag {
   position: absolute;
-  top: 10px;
+  bottom: 10px;
   left: 10px;
   font: 600 0.72rem/1 var(--font-mono);
   padding: 6px 8px;
@@ -1434,6 +1483,38 @@ table.data th {
 table.data td.mono {
   font-size: 0.76rem;
 }
+/* Narrow screens: each inventory row becomes a stacked block with its labels above. */
+@media (max-width: 899px) {
+  table.data.stack thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+  }
+  table.data.stack,
+  table.data.stack tbody,
+  table.data.stack tr,
+  table.data.stack td {
+    display: block;
+  }
+  table.data.stack tr {
+    padding: 10px 0;
+    border-bottom: 1px solid var(--line);
+  }
+  table.data.stack td {
+    border: 0;
+    padding: 3px 0;
+  }
+  table.data.stack td::before {
+    content: attr(data-label);
+    display: block;
+    font: 600 0.66rem/1.4 var(--font-mono);
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+}
 .ok-line {
   display: inline-flex;
   align-items: center;
@@ -1557,6 +1638,11 @@ table.data td.mono {
   background: var(--pink);
   color: var(--on-accent);
 }
+.cell.na {
+  background: var(--surface-2);
+  color: var(--muted);
+  border: 1px solid var(--line);
+}
 .matrix-head {
   color: var(--muted);
 }
@@ -1571,9 +1657,47 @@ table.data td.mono {
   overflow-x: auto;
 }
 .arch svg {
-  min-width: 720px;
   width: 100%;
   height: auto;
+}
+.arch-list {
+  display: none;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  gap: 8px;
+}
+.arch-list li {
+  padding: 10px 14px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius);
+  background: var(--surface);
+  font-weight: 600;
+}
+.arch-list li.core {
+  background: var(--ink);
+  color: var(--canvas);
+  border-color: var(--ink);
+}
+.arch-list li span {
+  display: block;
+  font: 400 0.76rem/1.4 var(--font-mono);
+  opacity: 0.8;
+}
+.arch-list .down {
+  justify-self: center;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--muted);
+}
+@media (max-width: 719px) {
+  .arch svg {
+    display: none;
+  }
+  .arch-list {
+    display: grid;
+  }
 }
 .arch .node rect {
   fill: var(--surface);
@@ -1719,7 +1843,7 @@ footer {
 }
 .origin {
   display: grid;
-  grid-template-columns: auto 1fr;
+  grid-template-columns: auto minmax(0, 1fr);
   gap: 16px;
   align-items: start;
 }

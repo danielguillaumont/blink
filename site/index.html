@@ -115,7 +115,7 @@
         <a class="btn" href="https://github.com/danielguillaumont/blink"><svg class="icon"><use href="#i-branch"/></svg>GitHub</a>
       </div>
       <div class="install">
-        <div class="cmd"><code id="install-cmd">pipx install "blink-checkout[capture,server] @ git+https://github.com/danielguillaumont/blink@v2.6.0"</code><button class="copy" type="button" data-copy="install-cmd" aria-label="Copy the install command"><svg class="icon"><use href="#i-copy"/></svg><span>Copy</span></button></div>
+        <div class="cmd"><code id="install-cmd" tabindex="0">pipx install "blink-checkout[capture,server] @ git+https://github.com/danielguillaumont/blink@v2.6.0"</code><button class="copy" type="button" data-copy="install-cmd" aria-label="Copy the install command"><svg class="icon"><use href="#i-copy"/></svg><span>Copy</span></button></div>
         <ul class="facts" aria-label="Project facts" data-facts>
           <li>version <b data-fact="version">2.6.0</b></li>
           <li><b data-fact="passed">…</b> tests passing</li>
@@ -145,7 +145,7 @@
           <span class="tag left">approved</span><span class="tag right">tonight</span>
           <div class="divider"><button class="handle" type="button" role="slider" aria-label="Divider between the approved checkout and tonight's checkout" aria-valuemin="0" aria-valuemax="100" aria-valuenow="50" aria-valuetext="50% approved, 50% tonight"><svg class="icon"><use href="#i-split"/></svg></button></div>
         </div>
-        <figcaption class="replay-label" data-replay>Replayed from a real scan</figcaption>
+        <figcaption><span class="replay-label" data-replay>Replayed from a real scan</span> <span class="mask-note">Grey blocks are masked: a rotating timestamp, a promo banner and the card fields Blink typed test values into.</span></figcaption>
       </figure>
       <div class="look-copy">
         <p>Magecart-style attacks, also called e-skimming, add a few lines of JavaScript to a checkout. The page looks the same and the form still works. In the background, the script copies what customers type and sends it somewhere else.</p>
@@ -192,6 +192,7 @@
           </div>
         </div>
         <div class="stage-meta"><span data-meta-left></span><span data-meta-right></span></div>
+        <p class="mask-note">Grey blocks are masked regions: values that rotate on every load, and the fields Blink typed test values into.</p>
       </div>
       <div class="findings" aria-live="polite" data-findings></div>
     </div>
@@ -274,25 +275,38 @@
       <p class="lead">A real browser, thirteen detectors, one rule engine and a signed ledger. It runs on your infrastructure and binds to loopback by default.</p>
     </div>
     <figure class="panel arch">
-      <svg viewBox="0 0 960 300" role="img" aria-labelledby="arch-title arch-desc">
+      <svg viewBox="0 55 960 255" role="img" aria-labelledby="arch-title arch-desc">
         <title id="arch-title">How Blink works</title>
         <desc id="arch-desc">The capture loads the payment page in headless Chromium and stores evidence. Detectors compare it with the baseline and produce findings. Findings become alerts sent to chat and SIEM, and every run is written to the signed ledger, which the audit report quotes.</desc>
-        <path class="wire" d="M200 110 H260"/><path class="flow" d="M200 110 H260"/>
-        <path class="wire" d="M440 110 H500"/><path class="flow" d="M440 110 H500"/>
-        <path class="wire" d="M640 110 H700"/><path class="flow" d="M640 110 H700"/>
-        <path class="wire" d="M570 145 V200 H700"/><path class="flow" d="M570 145 V200 H700"/>
-        <path class="wire" d="M820 225 V245"/><path class="flow" d="M820 225 V245"/>
-        <path class="wire" d="M110 145 V210 H260"/>
-        <path class="wire" d="M350 210 V145"/>
-        <circle class="pulse" r="5"><animateMotion dur="3.2s" repeatCount="indefinite" path="M110 110 H820"/></circle>
-        <g class="node"><rect x="20" y="75" width="180" height="70" rx="10"/><text x="38" y="105">Capture</text><text class="small" x="38" y="126">headless Chromium · canary</text></g>
-        <g class="node core"><rect x="260" y="75" width="180" height="70" rx="10"/><text x="278" y="105">Detectors + rules</text><text class="small" x="278" y="126">13 detectors · YAML grading</text></g>
-        <g class="node"><rect x="500" y="75" width="140" height="70" rx="10"/><text x="518" y="105">Findings</text><text class="small" x="518" y="126">severity · why</text></g>
-        <g class="node"><rect x="700" y="75" width="240" height="70" rx="10"/><text x="718" y="105">Alerts</text><text class="small" x="718" y="126">Slack · Teams · SIEM · OTLP</text></g>
-        <g class="node"><rect x="700" y="170" width="240" height="55" rx="10"/><text x="718" y="196">Signed ledger</text><text class="small" x="718" y="214">hash chain · ed25519 head</text></g>
-        <g class="node"><rect x="700" y="245" width="240" height="50" rx="10"/><text x="718" y="275">Audit report · evidence</text></g>
-        <g class="node"><rect x="160" y="185" width="240" height="55" rx="10"/><text x="178" y="211">Evidence store</text><text class="small" x="178" y="229">SQLite · content-addressed blobs</text></g>
+        <path class="wire" d="M230 110 H275"/><path class="flow" d="M230 110 H275"/>
+        <path class="wire" d="M495 110 H540"/><path class="flow" d="M495 110 H540"/>
+        <path class="wire" d="M680 110 H725"/><path class="flow" d="M680 110 H725"/>
+        <path class="wire" d="M610 145 V197 H725"/><path class="flow" d="M610 145 V197 H725"/>
+        <path class="wire" d="M832 225 V245"/><path class="flow" d="M832 225 V245"/>
+        <path class="wire" d="M110 145 V212 H150"/>
+        <path class="wire" d="M385 145 V185"/>
+        <circle class="pulse" r="5"><animateMotion dur="3.2s" repeatCount="indefinite" path="M110 110 H832"/></circle>
+        <g class="node"><rect x="20" y="75" width="210" height="70" rx="10"/><text x="38" y="105">Capture</text><text class="small" x="38" y="126">headless Chromium · canary</text></g>
+        <g class="node core"><rect x="275" y="75" width="220" height="70" rx="10"/><text x="293" y="105">Detectors + rules</text><text class="small" x="293" y="126">13 detectors · YAML rules</text></g>
+        <g class="node"><rect x="540" y="75" width="140" height="70" rx="10"/><text x="558" y="105">Findings</text><text class="small" x="558" y="126">severity · why</text></g>
+        <g class="node"><rect x="725" y="75" width="215" height="70" rx="10"/><text x="743" y="105">Alerts</text><text class="small" x="743" y="126">chat · SIEM · OTLP</text></g>
+        <g class="node"><rect x="725" y="170" width="215" height="55" rx="10"/><text x="743" y="196">Signed ledger</text><text class="small" x="743" y="214">hash chain · ed25519</text></g>
+        <g class="node"><rect x="725" y="245" width="215" height="50" rx="10"/><text x="743" y="275">Audit report · evidence</text></g>
+        <g class="node"><rect x="150" y="185" width="260" height="55" rx="10"/><text x="168" y="211">Evidence store</text><text class="small" x="168" y="229">SQLite · content-addressed blobs</text></g>
       </svg>
+      <ol class="arch-list" aria-label="How Blink works, step by step">
+        <li>Capture<span>headless Chromium · canary</span></li>
+        <li class="down" aria-hidden="true"><svg class="icon"><use href="#i-down"/></svg></li>
+        <li>Evidence store<span>SQLite · content-addressed blobs</span></li>
+        <li class="down" aria-hidden="true"><svg class="icon"><use href="#i-down"/></svg></li>
+        <li class="core">Detectors + rules<span>13 detectors · YAML rules</span></li>
+        <li class="down" aria-hidden="true"><svg class="icon"><use href="#i-down"/></svg></li>
+        <li>Findings<span>severity · why</span></li>
+        <li class="down" aria-hidden="true"><svg class="icon"><use href="#i-down"/></svg></li>
+        <li>Alerts<span>chat · SIEM · OTLP</span></li>
+        <li>Signed ledger<span>hash chain · ed25519</span></li>
+        <li>Audit report · evidence<span>quotes the ledger, signed</span></li>
+      </ol>
     </figure>
     <div class="detectors" data-detectors></div>
   </div>
@@ -343,7 +357,7 @@
         </div>
       </div>
       <div>
-        <div class="cmd"><code id="install-cmd-foot">pipx install "blink-checkout[capture,server] @ git+https://github.com/danielguillaumont/blink@v2.6.0"</code><button class="copy" type="button" data-copy="install-cmd-foot" aria-label="Copy the install command"><svg class="icon"><use href="#i-copy"/></svg><span>Copy</span></button></div>
+        <div class="cmd"><code id="install-cmd-foot" tabindex="0">pipx install "blink-checkout[capture,server] @ git+https://github.com/danielguillaumont/blink@v2.6.0"</code><button class="copy" type="button" data-copy="install-cmd-foot" aria-label="Copy the install command"><svg class="icon"><use href="#i-copy"/></svg><span>Copy</span></button></div>
       </div>
     </div>
     <div class="foot-grid">

@@ -170,12 +170,15 @@ def write(path: Path, text: str) -> None:
     path.write_text(text, encoding="utf-8", newline="\n")
 
 
-def og_html(screens: dict[str, str], finding: dict[str, str], ratio: float) -> str:
-    """The 1280x640 social card: the logo, the pitch and a real before/after pair."""
+def og_html(screens: dict[str, str], finding: dict[str, str], size: tuple[int, int]) -> str:
+    """The 1280x640 social card: the logo, the pitch and a real before/after pair, cropped to
+    the checkout's order summary and payment form (the same crop on both sides)."""
     fonts = (SITE / "fonts").as_uri()
     logo_svg = (BRAND / "logo-tagline.svg").read_text("utf-8")
-    pair_w = 600
-    pair_h = round(pair_w / ratio)
+    crop_w, crop_h = min(size[0], 960), min(size[1], 450)
+    pair_w = 640
+    pair_h = round(pair_w * crop_h / crop_w)
+    img_w = round(pair_w * size[0] / crop_w)
     css = f"""
 @font-face {{ font-family: Inter; src: url({fonts}/inter.woff2); font-weight: 400 700; }}
 @font-face {{ font-family: Mono; src: url({fonts}/jetbrains-mono.woff2); font-weight: 400 700; }}
@@ -188,19 +191,19 @@ body {{ width: 1280px; height: 640px; background: {CANVAS}; color: {CARBON};
 .left svg {{ width: 430px; height: auto; display: block; }}
 .pitch {{ margin-top: 34px; font-size: 26px; line-height: 1.38; color: #3a3a37; }}
 .meta {{ position: absolute; left: 72px; bottom: 58px; font: 500 17px Mono; color: {GREY}; }}
-.pair {{ position: absolute; right: 64px; top: 92px; width: {pair_w}px; height: {pair_h}px;
+.pair {{ position: absolute; right: 56px; top: 110px; width: {pair_w}px; height: {pair_h}px;
   border: 1px solid #14141433; border-radius: 10px; overflow: hidden; background: #fff; }}
-.pair img {{ position: absolute; inset: 0; width: 100%; height: 100%; }}
-.after {{ clip-path: inset(0 0 0 50%); }}
+.pair img {{ position: absolute; left: 0; top: 0; width: {img_w}px; height: auto; }}
+.after {{ clip-path: inset(0 0 0 {pair_w // 2}px); }}
 .overlay {{ mix-blend-mode: multiply; }}
 .divider {{ position: absolute; top: 0; bottom: 0; left: {pair_w // 2 - 1}px; width: 2px;
   background: {CARBON}; }}
 .knob {{ position: absolute; left: {pair_w // 2 - 18}px; top: {pair_h // 2 - 18}px; width: 32px;
   height: 32px; border-radius: 50%; background: {CARBON}; border: 2px solid {CANVAS}; }}
-.tag {{ position: absolute; top: 12px; font: 600 14px Mono; padding: 5px 9px; border-radius: 6px; }}
+.tag {{ position: absolute; bottom: 12px; font: 600 14px Mono; padding: 5px 9px; border-radius: 6px; }}
 .tag.b {{ left: 12px; background: {CARBON}; color: {CANVAS}; }}
 .tag.a {{ right: 12px; background: #fff; color: {CARBON}; border: 1px solid #14141455; }}
-.finding {{ position: absolute; right: 64px; top: {92 + pair_h + 22}px; width: {pair_w - 34}px;
+.finding {{ position: absolute; right: 56px; top: {110 + pair_h + 22}px; width: {pair_w - 34}px;
   background: #fff; border: 1px solid #14141426; border-left: 5px solid {PINK};
   border-radius: 10px; padding: 14px 16px; font-size: 19px; line-height: 1.35; }}
 .finding b {{ font: 700 13px Mono; letter-spacing: .06em; background: {PINK}; padding: 3px 7px;
@@ -247,7 +250,7 @@ def render_pngs() -> None:
                 "overlay": (data_dir / profile["overlay"]).as_uri(),
             },
             top,
-            profile["size"][0] / profile["size"][1],
+            (profile["size"][0], profile["size"][1]),
         ),
         encoding="utf-8",
     )

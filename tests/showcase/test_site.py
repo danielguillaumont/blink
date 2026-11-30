@@ -127,7 +127,7 @@ def test_loads_real_data_without_console_errors(browser: Any, base_url: str, dat
         facts = data["facts"]
         assert page.text_content("[data-fact='version']") == facts["version"]
         assert page.text_content("[data-fact='passed']") == f"{facts['passed']:,}"
-        assert page.text_content("[data-fact='coverage']") == f"{facts['coverage_percent']}%"
+        assert page.text_content("[data-fact='coverage']") == f"{facts['coverage_percent']:g}%"
         assert "Replayed from a real scan on" in page.text_content("[data-replay]")
         assert page.locator("[data-hero-finding] .finding.sev-critical").count() == 1
         page.mouse.wheel(0, 20000)
@@ -148,11 +148,15 @@ def test_every_replay_scenario_plays_and_shows_findings(
             page.click(f"[data-scenario='{name}']")
             page.wait_for_selector(f"html[data-compare='{name}:desktop']", timeout=10000)
             expected = desktop_findings(data, scenario, "desktop")
-            cards = page.locator("[data-findings] .finding")
-            assert cards.count() == expected, name
-            if expected == 0:
-                assert scenario["benign"], f"{name} is an attack but showed no findings"
+
+            assert (
+                page.locator("[data-findings] .finding:not([data-elsewhere])").count() == expected
+            ), name
+            if expected == 0 and scenario["benign"]:
                 assert page.locator("[data-findings] [data-clean]").count() == 1
+            elif expected == 0:  # served to the other profile only (cloaking)
+                assert desktop_findings(data, scenario, "mobile") > 0, name
+                assert page.locator("[data-findings] [data-elsewhere]").count() == 1
             else:
                 assert page.locator("[data-findings] .finding:not([hidden])").count() >= 1
             seq = str(scenario["ledger"]["record"]["seq"])
@@ -181,8 +185,9 @@ def test_the_split_divider_moves_with_keyboard_and_pointer(browser: Any, base_ur
         assert handle.get_attribute("aria-valuenow") == "100"
         page.keyboard.press("ArrowLeft")
         assert handle.get_attribute("aria-valuenow") == "95"
-        box = page.locator("[data-stage] .pair").bounding_box()
-        page.mouse.click(box["x"] + box["width"] * 0.25, box["y"] + box["height"] / 2)
+        pair = page.locator("[data-stage] .pair")
+        box = pair.bounding_box()
+        pair.click(position={"x": box["width"] * 0.25, "y": box["height"] * 0.8})
         assert int(handle.get_attribute("aria-valuenow")) in range(23, 28)
     finally:
         context.close()
@@ -288,7 +293,7 @@ def test_theme_toggle_blinks_and_persists(browser: Any, base_url: str) -> None:
         assert page.get_attribute("html", "data-theme") == "light"
         page.click("[data-theme-toggle]")
         assert page.get_attribute("html", "data-last-transition") == "blink"
-        page.wait_for_function("document.documentElement.dataset.theme === 'dark'")
+        page.wait_for_selector("html[data-theme='dark']", state="attached")
         assert page.get_attribute("[data-theme-toggle]", "aria-label") == "Switch to light theme"
         bg = page.evaluate("getComputedStyle(document.body).backgroundColor")
         assert bg == "rgb(17, 17, 16)"
@@ -296,7 +301,7 @@ def test_theme_toggle_blinks_and_persists(browser: Any, base_url: str) -> None:
         page.wait_for_selector("html[data-ready='true']")
         assert page.get_attribute("html", "data-theme") == "dark"
         page.click("[data-theme-toggle]")
-        page.wait_for_function("document.documentElement.dataset.theme === 'light'")
+        page.wait_for_selector("html[data-theme='light']", state="attached")
         assert p.errors == []
     finally:
         context.close()
@@ -315,7 +320,7 @@ def test_reduced_motion_crossfades_instead_of_blinking(browser: Any, base_url: s
         page.wait_for_selector("[data-follow-panel][data-step='read']")
         assert page.get_attribute("html", "data-last-transition") == "fade"
         page.click("[data-theme-toggle]")
-        page.wait_for_function("document.documentElement.dataset.theme === 'dark'")
+        page.wait_for_selector("html[data-theme='dark']", state="attached")
         assert page.get_attribute("html", "data-last-transition") == "fade"
         assert page.locator(".arch .pulse").evaluate("e => getComputedStyle(e).display") == "none"
         assert p.errors == []
@@ -382,7 +387,7 @@ def test_axe_finds_no_serious_or_critical_violations(
         page = p.page
         if theme == "dark":
             page.click("[data-theme-toggle]")
-            page.wait_for_function("document.documentElement.dataset.theme === 'dark'")
+            page.wait_for_selector("html[data-theme='dark']", state="attached")
         # Open the states a visitor reaches: a finding list, the last step, a game answer.
         page.click("[data-scenario='canary_beacon_base64']")
         page.wait_for_selector("html[data-compare='canary_beacon_base64:desktop']")
@@ -420,8 +425,12 @@ def test_layout_has_no_horizontal_scroll_and_is_captured(
         page = p.page
         if theme == "dark":
             page.click("[data-theme-toggle]")
-            page.wait_for_function("document.documentElement.dataset.theme === 'dark'")
+            page.wait_for_selector("html[data-theme='dark']", state="attached")
         page.evaluate("() => document.querySelectorAll('img').forEach(i => i.loading = 'eager')")
+        for _ in range(0, page.evaluate("document.body.scrollHeight"), 600):
+            page.mouse.wheel(0, 600)  # bring every lazy image into view once
+        page.wait_for_timeout(300)
+        page.evaluate("window.scrollTo(0, 0)")
         page.evaluate(SHOW_BARS)
         page.wait_for_load_state("networkidle")
         overflow = page.evaluate(

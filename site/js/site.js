@@ -359,7 +359,8 @@
     if (!exfil) return;
     slot.appendChild(h("p", { class: "eyebrow", text: "Tonight's scan · " + s.name }));
     slot.appendChild(findingCard(exfil));
-    slot.appendChild(ledgerCard(s.ledger, "Written to the signed ledger"));
+    var ledger = ledgerCard(s.ledger, "Written to the signed ledger");
+    if (ledger) slot.appendChild(ledger);
   }
 
   // -- look --------------------------------------------------------------------------------
@@ -527,7 +528,23 @@
     });
     head.appendChild(pills);
     container.appendChild(head);
-    if (!list.length) {
+    var other = compare.profile === "desktop" ? "mobile" : "desktop";
+    var elsewhere = profileFindings(s, other).length;
+    if (!list.length && elsewhere) {
+      var switchTo = h("button", { type: "button", class: "btn btn-quiet", "data-switch-profile": other, text: "Show the " + other + " profile" });
+      switchTo.addEventListener("click", function () {
+        $('[data-profile="' + other + '"]').click();
+      });
+      container.appendChild(
+        h(
+          "div",
+          { class: "finding", "data-elsewhere": "true" },
+          h("div", { class: "finding-title", text: "Nothing on the " + compare.profile + " profile." }),
+          h("p", { class: "finding-why", text: "This change was served to the " + other + " profile only, and Blink caught it there: " + plural(elsewhere, "finding") + ". Scanning more than one profile is how cloaking gets caught." }),
+          switchTo
+        )
+      );
+    } else if (!list.length) {
       container.appendChild(
         h(
           "div",
@@ -553,7 +570,8 @@
       });
       container.appendChild(more);
     }
-    container.appendChild(ledgerCard(s.ledger, "This run in the signed ledger"));
+    var ledger = ledgerCard(s.ledger, "This run in the signed ledger");
+    if (ledger) container.appendChild(ledger);
   }
 
   // -- follow ------------------------------------------------------------------------------
@@ -997,23 +1015,20 @@
     );
     doc.appendChild(head);
 
-    var inv = h("div", { class: "table-wrap" });
-    var table = h("table", { class: "data" });
+    var inv = h("div", { class: "table-wrap", tabindex: "0", role: "region", "aria-label": "Script inventory" });
+    var table = h("table", { class: "data stack" });
     table.appendChild(h("caption", { class: "sr-only", text: "Script inventory" }));
-    table.appendChild(h("thead", null, h("tr", null, ["Script", "Type", "Justification", "Owner", "Approved by", "Integrity", "Ledger"].map(function (t) { return h("th", { scope: "col", text: t }); }))));
+    table.appendChild(h("thead", null, h("tr", null, ["Script and pinned hash", "Justification", "Owner and approval", "Ledger"].map(function (t) { return h("th", { scope: "col", text: t }); }))));
     var body = h("tbody");
     r.inventory.forEach(function (e) {
       body.appendChild(
         h(
           "tr",
           null,
-          h("td", { class: "mono", text: e.source }),
-          h("td", { text: e.type }),
-          h("td", { text: e.justification }),
-          h("td", { text: e.owner }),
-          h("td", { text: e.approved_by + ", " + (e.approved_at || "").slice(0, 10) }),
-          h("td", { class: "mono", text: e.integrity }),
-          h("td", { class: "mono", text: "#" + e.ledger_seq })
+          h("td", { class: "mono", "data-label": "Script" }, h("span", { text: e.source + " (" + e.type + ")" }), h("span", { class: "inv-meta", text: e.integrity })),
+          h("td", { "data-label": "Justification", text: e.justification }),
+          h("td", { "data-label": "Owner" }, h("span", { text: e.owner }), h("span", { class: "inv-meta", text: "approved by " + e.approved_by + ", " + (e.approved_at || "").slice(0, 10) })),
+          h("td", { class: "mono", "data-label": "Ledger", text: "#" + e.ledger_seq })
         )
       );
     });
@@ -1035,7 +1050,7 @@
         return run.at + "  " + run.status + "  " + (run.max_severity || "clean").padEnd(8) + "  " + run.run_id;
       }).join("\n") + "\n… " + plural(ev.targets[0].evaluations, "evaluation") + " in this period",
     }));
-    doc.appendChild(part(h("div", { class: "layers" }, h("div", { class: "table-wrap" }, evTable), runs), "PCI DSS 11.6.1", "Evaluated, at least weekly.", "The log lists every evaluation and the longest gap between two of them, against the weekly limit. A missed run is a finding of its own."));
+    doc.appendChild(part(h("div", { class: "layers" }, h("div", { class: "table-wrap", tabindex: "0", role: "region", "aria-label": "Evaluation log" }, evTable), runs), "PCI DSS 11.6.1", "Evaluated, at least weekly.", "The log lists every evaluation and the longest gap between two of them, against the weekly limit. A missed run is a finding of its own."));
 
     var l = r.ledger;
     doc.appendChild(
@@ -1150,15 +1165,26 @@
     var rows = (b.scenarios.tuned || []).slice();
     var matrix = h("div", { class: "matrix", role: "table", "aria-label": "Per-scenario results, hand-tuned target" });
     matrix.appendChild(h("div", { class: "matrix-row matrix-head", role: "row" }, h("span", { role: "columnheader", text: "scenario (" + b.n + " runs)" }), h("span", { role: "columnheader", text: "desk" }), h("span", { role: "columnheader", text: "mob" })));
+    var oneSided = [];
     rows.forEach(function (r) {
       var cells = ["desktop-chrome", "mobile-safari-ish"].map(function (p) {
         var n = r.by_profile[p];
+        // An attack served to one profile only (cloaking) is caught on the other profile; the
+        // run counts as detected, and this cell is "not served here", not a miss.
+        if (r.attack && n === 0 && r.flagged === r.runs) {
+          if (oneSided.indexOf(r.scenario) < 0) oneSided.push(r.scenario);
+          return h("span", { role: "cell", class: "cell na", title: p + ": not served this change; caught on the other profile", text: "n/a*" });
+        }
         var pass = r.attack ? n === r.runs : n === 0;
         return h("span", { role: "cell", class: "cell " + (pass ? "pass" : "fail"), title: p + ": flagged " + n + "/" + r.runs, text: r.attack ? n + "/" + r.runs : "0" });
       });
       matrix.appendChild(h("div", { class: "matrix-row", role: "row" }, h("span", { role: "rowheader", class: "name", text: r.scenario + (r.attack ? "" : " (benign)") }), cells));
     });
-    box.appendChild(chart("Every scenario, both profiles", "Flagged runs per profile. Attacks should be flagged every time, benign scenarios never.", matrix, null, "docs/benchmarks/#per-scenario-hand-tuned-target"));
+    var matrixBox = h("div", { class: "layers" }, matrix);
+    if (oneSided.length) {
+      matrixBox.appendChild(h("p", { class: "note", text: "* " + oneSided.join(", ") + " is served to one profile only, so the other profile never sees the change. Blink caught it on the profile that did, in every run: that difference is what the cloaking detector looks for." }));
+    }
+    box.appendChild(chart("Every scenario, both profiles", "Flagged runs per profile. Attacks should be flagged every time, benign scenarios never.", matrixBox, null, "docs/benchmarks/#per-scenario-hand-tuned-target"));
 
     var rw = DATA.realworld;
     var real = h("div", { class: "bars" });
