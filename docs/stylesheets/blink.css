@@ -1,0 +1,163 @@
+/* Blink brand for mkdocs-material. Rules: docs/brand.md. Fonts are self-hosted (OFL). */
+
+@font-face {
+  font-family: "Space Grotesk";
+  src: url("../assets/fonts/space-grotesk.woff2") format("woff2");
+  font-weight: 400 700;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Inter";
+  src: url("../assets/fonts/inter.woff2") format("woff2");
+  font-weight: 400 700;
+  font-display: swap;
+}
+@font-face {
+  font-family: "JetBrains Mono";
+  src: url("../assets/fonts/jetbrains-mono.woff2") format("woff2");
+  font-weight: 400 700;
+  font-display: swap;
+}
+
+:root {
+  --md-text-font: "Inter";
+  --md-code-font: "JetBrains Mono";
+  --blink-canvas: #f4f4f2;
+  --blink-carbon: #141414;
+  --blink-lime: #c6f65c;
+  --blink-pink: #ff527b;
+}
+
+[data-md-color-scheme="default"] {
+  --md-primary-fg-color: #f4f4f2;
+  --md-primary-fg-color--light: #ffffff;
+  --md-primary-fg-color--dark: #ebebe7;
+  --md-primary-bg-color: #141414;
+  --md-primary-bg-color--light: rgba(20, 20, 20, 0.7);
+  --md-accent-fg-color: #141414;
+  --md-accent-fg-color--transparent: rgba(198, 246, 92, 0.35);
+  --md-accent-bg-color: #c6f65c;
+  --md-default-bg-color: #f4f4f2;
+  --md-default-fg-color: #141414;
+  --md-default-fg-color--light: rgba(20, 20, 20, 0.72);
+  --md-default-fg-color--lighter: rgba(20, 20, 20, 0.4);
+  --md-default-fg-color--lightest: rgba(20, 20, 20, 0.12);
+  --md-typeset-color: #141414;
+  --md-typeset-a-color: #141414;
+  --md-code-bg-color: #ebebe7;
+  --md-code-fg-color: #141414;
+  --md-typeset-mark-color: rgba(198, 246, 92, 0.55);
+  --md-footer-bg-color: #141414;
+  --md-footer-bg-color--dark: #0b0b0a;
+  --md-footer-fg-color: #f4f4f2;
+}
+
+[data-md-color-scheme="slate"] {
+  --md-hue: 60;
+  --md-primary-fg-color: #111110;
+  --md-primary-fg-color--light: #1a1a19;
+  --md-primary-fg-color--dark: #0b0b0a;
+  --md-primary-bg-color: #f4f4f2;
+  --md-primary-bg-color--light: rgba(244, 244, 242, 0.7);
+  --md-accent-fg-color: #c6f65c;
+  --md-accent-fg-color--transparent: rgba(198, 246, 92, 0.18);
+  --md-accent-bg-color: #141414;
+  --md-default-bg-color: #111110;
+  --md-default-fg-color: #f4f4f2;
+  --md-default-fg-color--light: rgba(244, 244, 242, 0.72);
+  --md-default-fg-color--lighter: rgba(244, 244, 242, 0.4);
+  --md-default-fg-color--lightest: rgba(244, 244, 242, 0.12);
+  --md-typeset-color: #f4f4f2;
+  --md-typeset-a-color: #f4f4f2;
+  --md-code-bg-color: #1a1a19;
+  --md-code-fg-color: #f4f4f2;
+  --md-footer-bg-color: #0b0b0a;
+  --md-footer-bg-color--dark: #050505;
+}
+
+/* Headings in Space Grotesk, tight like the wordmark. */
+.md-typeset h1,
+.md-typeset h2,
+.md-typeset h3,
+.md-header__topic {
+  font-family: "Space Grotesk", var(--md-text-font-family);
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  color: var(--md-default-fg-color);
+}
+.md-typeset h1 {
+  letter-spacing: -0.045em;
+}
+.md-header__topic:first-child {
+  letter-spacing: -0.06em;
+}
+
+/* Header: canvas, a 1px line, no shadow. */
+.md-header,
+.md-tabs {
+  box-shadow: none;
+  border-bottom: 1px solid var(--md-default-fg-color--lightest);
+}
+.md-header__button.md-logo img {
+  height: 1.6rem;
+  width: 1.6rem;
+}
+
+/* Links: ink text with a lime underline (lime text would fail contrast on canvas). */
+.md-typeset a {
+  text-decoration: underline;
+  text-decoration-color: var(--blink-lime);
+  text-decoration-thickness: 2px;
+  text-underline-offset: 3px;
+}
+.md-typeset a:hover,
+.md-typeset a:focus {
+  color: var(--md-default-fg-color);
+  text-decoration-color: currentColor;
+}
+.md-nav__link--active,
+.md-nav__item .md-nav__link--active {
+  color: var(--md-default-fg-color);
+  font-weight: 600;
+  box-shadow: inset 3px 0 0 var(--blink-lime);
+  padding-left: 0.4rem;
+}
+
+/* Panels: 10px radius and hairlines, like the showcase. */
+.md-typeset .admonition,
+.md-typeset details,
+.md-typeset pre > code,
+.md-typeset table:not([class]) {
+  border-radius: 10px;
+}
+.md-typeset table:not([class]) {
+  border: 1px solid var(--md-default-fg-color--lightest);
+  box-shadow: none;
+}
+.md-typeset code {
+  border-radius: 4px;
+}
+.md-typeset .admonition,
+.md-typeset details {
+  border-width: 1px;
+  box-shadow: none;
+}
+.md-typeset .admonition.note,
+.md-typeset details.note,
+.md-typeset .admonition.info,
+.md-typeset details.info {
+  border-color: var(--md-default-fg-color--lighter);
+}
+
+/* Search and buttons follow the ink colour. */
+.md-search__input {
+  background-color: var(--md-default-fg-color--lightest);
+}
+.md-typeset .md-button--primary {
+  background: var(--md-default-fg-color);
+  border-color: var(--md-default-fg-color);
+  color: var(--md-default-bg-color);
+}
+:focus-visible {
+  outline-color: var(--md-default-fg-color);
+}

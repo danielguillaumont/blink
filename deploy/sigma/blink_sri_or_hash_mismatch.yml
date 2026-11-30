@@ -5,7 +5,7 @@ description: >-
   A script's content differs from its Subresource Integrity value, its approved inventory
   hash, or what real customers' browsers reported (csp-hash).
 references:
-  - https://danielguillaumont.github.io/blink/detectors/
+  - https://danielguillaumont.github.io/blink/docs/detectors/
 author: Blink project
 date: 2026-11-29
 tags:

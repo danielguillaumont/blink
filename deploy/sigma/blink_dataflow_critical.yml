@@ -6,7 +6,7 @@ description: >-
   from the payment page to a destination, or a correlated field read and transmission. This is
   the behaviour of an e-skimmer.
 references:
-  - https://danielguillaumont.github.io/blink/dataflow/
+  - https://danielguillaumont.github.io/blink/docs/dataflow/
 author: Blink project
 date: 2026-11-29
 tags:

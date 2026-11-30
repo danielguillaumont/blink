@@ -1,6 +1,6 @@
 site_name: Blink
 site_description: Self-hosted payment page integrity monitor (PCI DSS 6.4.3 and 11.6.1)
-site_url: https://danielguillaumont.github.io/blink/
+site_url: https://danielguillaumont.github.io/blink/docs/
 repo_url: https://github.com/danielguillaumont/blink
 repo_name: danielguillaumont/blink
 edit_uri: edit/main/docs/
@@ -8,20 +8,31 @@ copyright: MIT licensed
 
 theme:
   name: material
-  logo: assets/icon.png
-  favicon: assets/icon.png
+  logo: assets/favicon.svg
+  favicon: assets/favicon.svg
+  font: false  # self-hosted in docs/assets/fonts (stylesheets/blink.css); no font CDN
   features:
     - navigation.sections
     - navigation.top
     - content.code.copy
     - search.highlight
+  # Light by default (the first entry), with a dark toggle. Colours: stylesheets/blink.css.
   palette:
-    - media: "(prefers-color-scheme: light)"
-      scheme: default
-      toggle: {icon: material/weather-night, name: Dark mode}
-    - media: "(prefers-color-scheme: dark)"
-      scheme: slate
-      toggle: {icon: material/weather-sunny, name: Light mode}
+    - scheme: default
+      primary: custom
+      accent: custom
+      toggle: {icon: material/weather-night, name: Switch to dark theme}
+    - scheme: slate
+      primary: custom
+      accent: custom
+      toggle: {icon: material/weather-sunny, name: Switch to light theme}
+
+extra_css:
+  - stylesheets/blink.css
+
+extra:
+  homepage: https://danielguillaumont.github.io/blink/
+  generator: false
 
 # Strict mode (mkdocs build --strict) turns every warning, including a broken link, into an error.
 strict: true
@@ -48,6 +59,7 @@ markdown_extensions:
 
 nav:
   - Home: index.md
+  - "Showcase: see it in action": https://danielguillaumont.github.io/blink/
   - Architecture: architecture.md
   - Getting started:
       - Install and first scan: getting-started.md
@@ -89,6 +101,7 @@ nav:
       - Releasing: releasing.md
       - Roadmap: roadmap.md
       - Progress: progress.md
+      - Brand: brand.md
       - Decisions:
           - 0001 Pivot to payment page integrity: adr/0001-pivot-to-payment-page-integrity.md
           - 0002 The lab ships inside the package: adr/0002-lab-ships-inside-the-package.md

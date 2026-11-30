@@ -35,7 +35,10 @@ tests/.cache/
 # Docker demo smoke output and generated reports
 demo-smoke-logs.txt
 blink-report/
-site/
+site/data/raw/
 
 # Real-world validation stack: the generated Blink project
 deploy/realworld/.work/
+_site/
+node_modules/
+build/site-screenshots/

@@ -1,5 +1,13 @@
 <p align="center">
-  <img src="assets/logo.svg" alt="Blink. See what changed." width="360">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/logo-dark.svg">
+    <img src="assets/logo.svg" alt="blink. See what changed." width="380">
+  </picture>
+</p>
+
+<p align="center">
+  <a href="https://danielguillaumont.github.io/blink/"><strong>See it in action</strong></a>: replays of real scans, a card traced out of the page, and a signed audit report
+  &nbsp;·&nbsp; <a href="https://danielguillaumont.github.io/blink/docs/">Documentation</a>
 </p>
 
 # Blink
@@ -162,8 +170,10 @@ collector, threat intel, evidence export, the container image, the Action and ex
 
 ## Documentation
 
-Full docs, with a sample signed report generated from the lab on every build:
-**<https://danielguillaumont.github.io/blink/>**. Good starting points:
+**See it in action** at **<https://danielguillaumont.github.io/blink/>**: every lab scenario
+replayed from a real scan, the canary trace step by step, a spot-the-change game and the signed
+report. Full docs, with a sample signed report generated from the lab on every build:
+**<https://danielguillaumont.github.io/blink/docs/>**. Good starting points:
 [getting started](docs/getting-started.md) · [detectors](docs/detectors.md) ·
 [data-flow tracing](docs/dataflow.md) · [operations and sinks](docs/operations.md) ·
 [audit report](docs/report.md) · [PCI DSS mapping](docs/pci-mapping.md) ·
