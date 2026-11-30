@@ -218,7 +218,10 @@ class _Recorder:
         with contextlib.suppress(Exception):  # a detached frame has no parent to ask about
             if response.request.is_navigation_request() and response.frame.parent_frame is None:
                 self.document = response
-        if response.request.resource_type == "script" and response.url not in self.script_responses:
+        if response.request.resource_type == "script":
+            # The latest response wins: on a journey the same script loads on several pages,
+            # and the body of a response from a page the journey has left is gone, which
+            # would leave the script unhashed and its content changes undetected.
             try:
                 frame_url = response.frame.url
             except Exception:
