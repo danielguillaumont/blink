@@ -5,7 +5,7 @@ description: >-
   A script, script hash, form action or network destination on a monitored payment page
   matches an imported indicator of compromise (blink intel import).
 references:
-  - https://danielguillaumont.github.io/blink/threat-intel/
+  - https://danielguillaumont.github.io/blink/docs/threat-intel/
 author: Blink project
 date: 2026-11-29
 tags:

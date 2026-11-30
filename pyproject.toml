@@ -34,7 +34,9 @@ dependencies = [
 ]
 
 [project.urls]
-Homepage = "https://github.com/danielguillaumont/blink"
+Homepage = "https://danielguillaumont.github.io/blink/"
+Documentation = "https://danielguillaumont.github.io/blink/docs/"
+Source = "https://github.com/danielguillaumont/blink"
 Issues = "https://github.com/danielguillaumont/blink/issues"
 
 [project.scripts]
@@ -101,6 +103,7 @@ addopts = "-ra"
 markers = [
     "browser: needs Playwright Chromium (skipped when it is not installed or BLINK_SKIP_BROWSER=1)",
     "integration: runs the localhost lab in-process",
+    "showcase: checks the built showcase site in _site/ (skipped when it isn't built)",
 ]
 
 [tool.coverage.run]

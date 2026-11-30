@@ -43,14 +43,17 @@ description, homepage and topics are set. The README was restructured (see
 Only these three steps are left, and each needs your own GitHub or PyPI account. Nothing else
 is blocked on them.
 
-### 1. Upload the social preview image
+### 1. Upload the social preview image (new design, 2026-11-30)
 
-GitHub doesn't expose this setting through the API or `gh`, so it has to be done in the browser.
+The showcase brought a new identity, so the image changed. GitHub doesn't expose this setting
+through the API or `gh`, so it has to be done in the browser. (The showcase page itself already
+carries the same image as its `og:image`, so links to <https://danielguillaumont.github.io/blink/>
+preview correctly on LinkedIn without this step.)
 
 1. Open <https://github.com/danielguillaumont/blink/settings>.
 2. Under **General → Social preview**, click **Edit → Upload an image…**.
 3. Choose `assets/social-preview.png` from your clone (1280×640 PNG; regenerate it with
-   `python scripts/make_social_preview.py`).
+   `python scripts/build_brand.py` after `python scripts/build_showcase_data.py`).
 4. Check the preview by pasting the repository URL into a chat app or
    <https://www.opengraph.xyz/>.
 
@@ -747,3 +750,50 @@ does:
   Python 3.12).
 - **Known gaps:** uploading the social preview and pinning the repository need the browser
   (ACTION NEEDED §1–2).
+
+## Showcase site and brand (no phase, no version tag)
+
+- **Date:** 2026-11-30
+- **Branch:** `showcase-site`
+- **Delivered:**
+  - A demo-first project page at <https://danielguillaumont.github.io/blink/>: static HTML, CSS
+    and vanilla JavaScript, no framework, CDN or trackers, with a strict meta CSP and no inline
+    scripts. Sections: Look, Compare (all 19 lab scenarios, both profiles, a draggable split,
+    the pink diff, the real findings and the run's ledger record), Follow (the canary typed,
+    read, sent, decoded and flagged), Spot (a mouse- and keyboard-playable game), Prove (an
+    annotated excerpt of the real signed report, downloadable with its public key), Measure,
+    Inside, Limits and a footer with the Pluto blink-comparator note.
+  - Real data only: `scripts/build_showcase_data.py` runs the test suite (counts and coverage),
+    reuses or runs the evaluation harness, scans every lab scenario on the demo journey target
+    with per-run canaries, and exports screenshots (WebP, masked regions repainted grey), diff
+    overlays, findings, decoded transform chains, ledger records, the signed report and its
+    `verify-report` output to `site/data/`. The page labels it "Replayed from a real scan on
+    <date>". The code shown is the lab's inert fixtures.
+  - A brand identity (`docs/brand.md`): the refined eye mark and `blink.` wordmark drawn from
+    font outlines (`scripts/build_brand.py`), favicon and app icons, a 1280×640 Open Graph image
+    built from a real scan, self-hosted OFL fonts subset to woff2 (`scripts/build_fonts.py`),
+    the 180 ms "blink" transition with a crossfade under reduced motion, light theme by
+    default with a dark toggle.
+  - The docs moved to `/blink/docs/`, restyled to the brand (mkdocs-material, light default).
+    `scripts/build_pages.py` assembles both into one Pages artifact and writes redirect pages at
+    the 47 old docs URLs. README, `mkdocs.yml`, the sample report page, the Sigma rules and the
+    package URLs point to the new locations; the README header uses the new logo and links
+    prominently to the showcase.
+  - Quality gates: `tests/showcase/test_site.py` (Playwright on the built site: no console
+    errors, every scenario replays with its findings, Follow reaches the final finding, Spot
+    with mouse and keyboard, theme toggle, reduced motion, every internal link and anchor,
+    old-URL redirects, page weight under 2 MB without screenshots, no horizontal scroll at
+    375, 768 and 1440 px in both themes) and axe-core (npm dev dependency, pinned) with zero
+    serious or critical violations in both themes. A new `showcase` CI job runs them and uploads
+    the screenshots as an artifact.
+  - A real bug the export found: on journey targets the capture kept the first response of a
+    script that loads on several pages, whose body is gone once the journey moves on, so the
+    script was left unhashed and `modified_approved_script` went undetected on the demo
+    target. The latest response now wins (`fix: hash scripts from their last load on journey
+    targets`, with a regression test).
+  - The benchmarks were re-measured on 2.6.0 (`eval/blink_eval.py --n 5`): still 85/85 detected
+    and 0/10 false positives; median time to detect 5.8 s.
+- **Measured:** 1,052 tests (1,047 passed, 3 skipped, 2 xfailed), 93.7% statement and branch
+  coverage (local run, Windows 11, Python 3.12).
+- **Known gaps:** the social preview in the repository settings needs the browser (ACTION
+  NEEDED §1). The showcase data is a snapshot: rerun the three build scripts to refresh it.

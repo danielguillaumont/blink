@@ -1,0 +1,9 @@
+{
+  "name": "blink-showcase-checks",
+  "private": true,
+  "description": "Dev-only tooling for the showcase site checks (tests/showcase). Not part of Blink.",
+  "license": "MIT",
+  "devDependencies": {
+    "axe-core": "4.10.3"
+  }
+}

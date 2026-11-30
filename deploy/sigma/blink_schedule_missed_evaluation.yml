@@ -5,7 +5,7 @@ description: >-
   A payment page was not evaluated within its configured interval. PCI DSS 11.6.1 requires
   the change- and tamper-detection mechanism to run at the defined frequency.
 references:
-  - https://danielguillaumont.github.io/blink/pci-mapping/
+  - https://danielguillaumont.github.io/blink/docs/pci-mapping/
 author: Blink project
 date: 2026-11-29
 tags:

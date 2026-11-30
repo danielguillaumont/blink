@@ -5,6 +5,9 @@ checkout pages. It loads the page the way a customer's browser does, catches Mag
 skimmers and other tampering, and produces the signed evidence a PCI DSS assessor asks for
 under requirements **6.4.3** (script management) and **11.6.1** (change and tamper detection).
 
+**[See it in action](https://danielguillaumont.github.io/blink/)**: every lab scenario replayed
+from a real scan, the canary trace step by step and the signed audit report.
+
 ## At a glance
 
 - **What it does:** scans a checkout in headless Chromium, inventories and hashes every script, checks headers and CSP, the payment form, network destinations and the rendered page, and alerts when anything changes.

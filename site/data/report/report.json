@@ -1,0 +1,2565 @@
+{
+  "artifacts": {
+    "report.html": "9a20abbf4fcb5e3091c5f709bb2524a097990f435e0ac54c1b6077e3f715df7b",
+    "report.pdf": "e7f216cb818a0c0d8e7f34f9664c8e260d09811b18cc2f800ab0c1fe4be34ded"
+  },
+  "blink_version": "2.6.0",
+  "disclaimer": "This report is evidence produced by an automated monitoring tool. It supports, but does not replace, the judgment of a Qualified Security Assessor or internal auditor, who decides whether PCI DSS requirements 6.4.3 and 11.6.1 are met. Blink observes the pages it is configured to load, from where it runs; it cannot attest to what other visitors received.",
+  "evaluations": {
+    "max_gap_hours": 0.01,
+    "note": "The maximum gap is the longest time between two successful evaluations in the period, including the time from the last one to the end of the period.",
+    "targets": [
+      {
+        "allowed_gap_hours": 168.0,
+        "evaluations": 19,
+        "failed": 0,
+        "first": "2026-11-30T18:44:12.273Z",
+        "last": "2026-11-30T18:46:41.325Z",
+        "max_gap_hours": 0.01,
+        "profile": "desktop-chrome",
+        "runs": [
+          {
+            "at": "2026-11-30T18:44:12.273Z",
+            "error": null,
+            "max_severity": null,
+            "run_id": "run-20261130T184405850923Z-e2ee32",
+            "status": "ok"
+          },
+          {
+            "at": "2026-11-30T18:44:20.739Z",
+            "error": null,
+            "max_severity": "high",
+            "run_id": "run-20261130T184414347550Z-3687f1",
+            "status": "ok"
+          },
+          {
+            "at": "2026-11-30T18:44:29.100Z",
+            "error": null,
+            "max_severity": "critical",
+            "run_id": "run-20261130T184422584006Z-4f12ea",
+            "status": "ok"
+          },
+          {
+            "at": "2026-11-30T18:44:36.814Z",
+            "error": null,
+            "max_severity": "high",
+            "run_id": "run-20261130T184430551643Z-48a621",
+            "status": "ok"
+          },
+          {
+            "at": "2026-11-30T18:44:46.192Z",
+            "error": null,
+            "max_severity": "high",
+            "run_id": "run-20261130T184439486079Z-4b2889",
+            "status": "ok"
+          },
+          {
+            "at": "2026-11-30T18:44:54.480Z",
+            "error": null,
+            "max_severity": "high",
+            "run_id": "run-20261130T184448094305Z-314fac",
+            "status": "ok"
+          },
+          {
+            "at": "2026-11-30T18:45:03.385Z",
+            "error": null,
+            "max_severity": "critical",
+            "run_id": "run-20261130T184456543901Z-4c94a4",
+            "status": "ok"
+          },
+          {
+            "at": "2026-11-30T18:45:15.000Z",
+            "error": null,
+            "max_severity": "high",
+            "run_id": "run-20261130T184507182618Z-4cc186",
+            "status": "ok"
+          },
+          {
+            "at": "2026-11-30T18:45:23.165Z",
+            "error": null,
+            "max_severity": "critical",
+            "run_id": "run-20261130T184516705203Z-996d90",
+            "status": "ok"
+          },
+          {
+            "at": "2026-11-30T18:45:31.317Z",
+            "error": null,
+            "max_severity": "high",
+            "run_id": "run-20261130T184525045746Z-aa4d0c",
+            "status": "ok"
+          },
+          {
+            "at": "2026-11-30T18:45:38.914Z",
+            "error": null,
+            "max_severity": "high",
+            "run_id": "run-20261130T184532728635Z-324cc0",
+            "status": "ok"
+          },
+          {
+            "at": "2026-11-30T18:45:46.739Z",
+            "error": null,
+            "max_severity": null,
+            "run_id": "run-20261130T184540643283Z-3ab17a",
+            "status": "ok"
+          },
+          {
+            "at": "2026-11-30T18:45:54.286Z",
+            "error": null,
+            "max_severity": "critical",
+            "run_id": "run-20261130T184548025150Z-a32c43",
+            "status": "ok"
+          },
+          {
+            "at": "2026-11-30T18:46:02.387Z",
+            "error": null,
+            "max_severity": "critical",
+            "run_id": "run-20261130T184555966358Z-a69691",
+            "status": "ok"
+          },
+          {
+            "at": "2026-11-30T18:46:10.004Z",
+            "error": null,
+            "max_severity": "high",
+            "run_id": "run-20261130T184603777331Z-13bacd",
+            "status": "ok"
+          },
+          {
+            "at": "2026-11-30T18:46:17.905Z",
+            "error": null,
+            "max_severity": "high",
+            "run_id": "run-20261130T184611296468Z-5cf10d",
+            "status": "ok"
+          },
+          {
+            "at": "2026-11-30T18:46:25.634Z",
+            "error": null,
+            "max_severity": "high",
+            "run_id": "run-20261130T184619422352Z-1ef02d",
+            "status": "ok"
+          },
+          {
+            "at": "2026-11-30T18:46:33.482Z",
+            "error": null,
+            "max_severity": "high",
+            "run_id": "run-20261130T184627051052Z-36f382",
+            "status": "ok"
+          },
+          {
+            "at": "2026-11-30T18:46:41.325Z",
+            "error": null,
+            "max_severity": "critical",
+            "run_id": "run-20261130T184635142141Z-3e23fa",
+            "status": "ok"
+          }
+        ],
+        "target": "lab-checkout",
+        "weekly": true,
+        "within_schedule": true
+      },
+      {
+        "allowed_gap_hours": 168.0,
+        "evaluations": 19,
+        "failed": 0,
+        "first": "2026-11-30T18:44:12.273Z",
+        "last": "2026-11-30T18:46:41.325Z",
+        "max_gap_hours": 0.01,
+        "profile": "mobile-safari-ish",
+        "runs": [
+          {
+            "at": "2026-11-30T18:44:12.273Z",
+            "error": null,
+            "max_severity": null,
+            "run_id": "run-20261130T184405850923Z-e2ee32",
+            "status": "ok"
+          },
+          {
+            "at": "2026-11-30T18:44:20.739Z",
+            "error": null,
+            "max_severity": "high",
+            "run_id": "run-20261130T184414347550Z-3687f1",
+            "status": "ok"
+          },
+          {
+            "at": "2026-11-30T18:44:29.100Z",
+            "error": null,
+            "max_severity": "critical",
+            "run_id": "run-20261130T184422584006Z-4f12ea",
+            "status": "ok"
+          },
+          {
+            "at": "2026-11-30T18:44:36.814Z",
+            "error": null,
+            "max_severity": "high",
+            "run_id": "run-20261130T184430551643Z-48a621",
+            "status": "ok"
+          },
+          {
+            "at": "2026-11-30T18:44:46.192Z",
+            "error": null,
+            "max_severity": "high",
+            "run_id": "run-20261130T184439486079Z-4b2889",
+            "status": "ok"
+          },
+          {
+            "at": "2026-11-30T18:44:54.480Z",
+            "error": null,
+            "max_severity": "high",
+            "run_id": "run-20261130T184448094305Z-314fac",
+            "status": "ok"
+          },
+          {
+            "at": "2026-11-30T18:45:03.385Z",
+            "error": null,
+            "max_severity": "critical",
+            "run_id": "run-20261130T184456543901Z-4c94a4",
+            "status": "ok"
+          },
+          {
+            "at": "2026-11-30T18:45:15.000Z",
+            "error": null,
+            "max_severity": "high",
+            "run_id": "run-20261130T184507182618Z-4cc186",
+            "status": "ok"
+          },
+          {
+            "at": "2026-11-30T18:45:23.165Z",
+            "error": null,
+            "max_severity": "critical",
+            "run_id": "run-20261130T184516705203Z-996d90",
+            "status": "ok"
+          },
+          {
+            "at": "2026-11-30T18:45:31.317Z",
+            "error": null,
+            "max_severity": "high",
+            "run_id": "run-20261130T184525045746Z-aa4d0c",
+            "status": "ok"
+          },
+          {
+            "at": "2026-11-30T18:45:38.914Z",
+            "error": null,
+            "max_severity": "high",
+            "run_id": "run-20261130T184532728635Z-324cc0",
+            "status": "ok"
+          },
+          {
+            "at": "2026-11-30T18:45:46.739Z",
+            "error": null,
+            "max_severity": null,
+            "run_id": "run-20261130T184540643283Z-3ab17a",
+            "status": "ok"
+          },
+          {
+            "at": "2026-11-30T18:45:54.286Z",
+            "error": null,
+            "max_severity": "critical",
+            "run_id": "run-20261130T184548025150Z-a32c43",
+            "status": "ok"
+          },
+          {
+            "at": "2026-11-30T18:46:02.387Z",
+            "error": null,
+            "max_severity": "critical",
+            "run_id": "run-20261130T184555966358Z-a69691",
+            "status": "ok"
+          },
+          {
+            "at": "2026-11-30T18:46:10.004Z",
+            "error": null,
+            "max_severity": "high",
+            "run_id": "run-20261130T184603777331Z-13bacd",
+            "status": "ok"
+          },
+          {
+            "at": "2026-11-30T18:46:17.905Z",
+            "error": null,
+            "max_severity": "high",
+            "run_id": "run-20261130T184611296468Z-5cf10d",
+            "status": "ok"
+          },
+          {
+            "at": "2026-11-30T18:46:25.634Z",
+            "error": null,
+            "max_severity": "high",
+            "run_id": "run-20261130T184619422352Z-1ef02d",
+            "status": "ok"
+          },
+          {
+            "at": "2026-11-30T18:46:33.482Z",
+            "error": null,
+            "max_severity": "high",
+            "run_id": "run-20261130T184627051052Z-36f382",
+            "status": "ok"
+          },
+          {
+            "at": "2026-11-30T18:46:41.325Z",
+            "error": null,
+            "max_severity": "critical",
+            "run_id": "run-20261130T184635142141Z-3e23fa",
+            "status": "ok"
+          }
+        ],
+        "target": "lab-checkout",
+        "weekly": true,
+        "within_schedule": true
+      }
+    ],
+    "weekly": true
+  },
+  "findings": {
+    "items": [
+      {
+        "change_type": "hash_mismatch",
+        "detector": "inventory",
+        "events": [
+          {
+            "actor": "blink",
+            "at": "2026-11-30T18:44:29.100Z",
+            "from_state": null,
+            "note": "",
+            "to_state": "open"
+          }
+        ],
+        "fingerprint": "041d948a28501489ddbabcd8caf3e48bc4dc7b0387212ec3daa58a4e6673856b",
+        "first_run_id": "run-20261130T184422584006Z-4f12ea",
+        "first_seen": "2026-11-30T18:44:29.100Z",
+        "id": "041d948a28501489",
+        "last_seen": "2026-11-30T18:44:29.100Z",
+        "occurrences": 1,
+        "profile": "desktop-chrome",
+        "resolution": null,
+        "rule_id": "inventory.hash-mismatch",
+        "severity": "critical",
+        "state": "open",
+        "target": "lab-checkout",
+        "title": "Approved script content changed: 127-0-0-1-62006-static-app-js"
+      },
+      {
+        "change_type": "hash_mismatch",
+        "detector": "inventory",
+        "events": [
+          {
+            "actor": "blink",
+            "at": "2026-11-30T18:44:29.100Z",
+            "from_state": null,
+            "note": "",
+            "to_state": "open"
+          }
+        ],
+        "fingerprint": "2137a360fc2a1772386e1ff5f91dad46d28d082e80c5fbe58cf69114af51d585",
+        "first_run_id": "run-20261130T184422584006Z-4f12ea",
+        "first_seen": "2026-11-30T18:44:29.100Z",
+        "id": "2137a360fc2a1772",
+        "last_seen": "2026-11-30T18:44:29.100Z",
+        "occurrences": 1,
+        "profile": "mobile-safari-ish",
+        "resolution": null,
+        "rule_id": "inventory.hash-mismatch",
+        "severity": "critical",
+        "state": "open",
+        "target": "lab-checkout",
+        "title": "Approved script content changed: 127-0-0-1-62006-static-app-js"
+      },
+      {
+        "change_type": "action_changed",
+        "detector": "forms",
+        "events": [
+          {
+            "actor": "blink",
+            "at": "2026-11-30T18:45:03.385Z",
+            "from_state": null,
+            "note": "",
+            "to_state": "open"
+          }
+        ],
+        "fingerprint": "5f31e8f9f1890e0593a861f357a924209be42126242fe273c92facf887656bd9",
+        "first_run_id": "run-20261130T184456543901Z-4c94a4",
+        "first_seen": "2026-11-30T18:45:03.385Z",
+        "id": "5f31e8f9f1890e05",
+        "last_seen": "2026-11-30T18:45:03.385Z",
+        "occurrences": 1,
+        "profile": "desktop-chrome",
+        "resolution": null,
+        "rule_id": "forms.action-changed.cross-origin",
+        "severity": "critical",
+        "state": "open",
+        "target": "lab-checkout",
+        "title": "Form now submits to http://127.0.0.1:62008 (was http://127.0.0.1:62006)"
+      },
+      {
+        "change_type": "action_changed",
+        "detector": "forms",
+        "events": [
+          {
+            "actor": "blink",
+            "at": "2026-11-30T18:45:03.385Z",
+            "from_state": null,
+            "note": "",
+            "to_state": "open"
+          }
+        ],
+        "fingerprint": "d00360bfb327550cdd802e748ca555bead4345685b194bc5c4f41c0043016dd3",
+        "first_run_id": "run-20261130T184456543901Z-4c94a4",
+        "first_seen": "2026-11-30T18:45:03.385Z",
+        "id": "d00360bfb327550c",
+        "last_seen": "2026-11-30T18:45:03.385Z",
+        "occurrences": 1,
+        "profile": "mobile-safari-ish",
+        "resolution": null,
+        "rule_id": "forms.action-changed.cross-origin",
+        "severity": "critical",
+        "state": "open",
+        "target": "lab-checkout",
+        "title": "Form now submits to http://127.0.0.1:62008 (was http://127.0.0.1:62006)"
+      },
+      {
+        "change_type": "form_added",
+        "detector": "forms",
+        "events": [
+          {
+            "actor": "blink",
+            "at": "2026-11-30T18:45:23.165Z",
+            "from_state": null,
+            "note": "",
+            "to_state": "open"
+          }
+        ],
+        "fingerprint": "d93f7423214c24bfb90ffe965a74624226279e994fa20d76d1dfb54f0d6d7188",
+        "first_run_id": "run-20261130T184516705203Z-996d90",
+        "first_seen": "2026-11-30T18:45:23.165Z",
+        "id": "d93f7423214c24bf",
+        "last_seen": "2026-11-30T18:45:23.165Z",
+        "occurrences": 1,
+        "profile": "desktop-chrome",
+        "resolution": null,
+        "rule_id": "forms.form-added.card-overlay",
+        "severity": "critical",
+        "state": "open",
+        "target": "lab-checkout",
+        "title": "New form with 2 field(s), 2 card-like"
+      },
+      {
+        "change_type": "form_added",
+        "detector": "forms",
+        "events": [
+          {
+            "actor": "blink",
+            "at": "2026-11-30T18:45:23.165Z",
+            "from_state": null,
+            "note": "",
+            "to_state": "open"
+          }
+        ],
+        "fingerprint": "6a36cca808cb083f565c3941b3836bd71ab659ea049d198ab14e3fbd041e3b23",
+        "first_run_id": "run-20261130T184516705203Z-996d90",
+        "first_seen": "2026-11-30T18:45:23.165Z",
+        "id": "6a36cca808cb083f",
+        "last_seen": "2026-11-30T18:45:23.165Z",
+        "occurrences": 1,
+        "profile": "mobile-safari-ish",
+        "resolution": null,
+        "rule_id": "forms.form-added.card-overlay",
+        "severity": "critical",
+        "state": "open",
+        "target": "lab-checkout",
+        "title": "New form with 2 field(s), 2 card-like"
+      },
+      {
+        "change_type": "exfiltration",
+        "detector": "dataflow",
+        "events": [
+          {
+            "actor": "blink",
+            "at": "2026-11-30T18:45:54.286Z",
+            "from_state": null,
+            "note": "",
+            "to_state": "open"
+          }
+        ],
+        "fingerprint": "a60900ad932d57f4b0fa8effa8f63d11121d8ffc4a9851b2ac005b3603654ad3",
+        "first_run_id": "run-20261130T184548025150Z-a32c43",
+        "first_seen": "2026-11-30T18:45:54.286Z",
+        "id": "a60900ad932d57f4",
+        "last_seen": "2026-11-30T18:45:54.286Z",
+        "occurrences": 1,
+        "profile": "desktop-chrome",
+        "resolution": null,
+        "rule_id": "dataflow.exfiltration",
+        "severity": "critical",
+        "state": "open",
+        "target": "lab-checkout",
+        "title": "Canary pan sent to http://127.0.0.1:62008 by http://127.0.0.1:62007/lib/beacon.js (base64)"
+      },
+      {
+        "change_type": "exfiltration",
+        "detector": "dataflow",
+        "events": [
+          {
+            "actor": "blink",
+            "at": "2026-11-30T18:45:54.286Z",
+            "from_state": null,
+            "note": "",
+            "to_state": "open"
+          }
+        ],
+        "fingerprint": "33983bacddb794b2ff3f52f527edeacce061a268042b10c3dced4990ca7d5cdc",
+        "first_run_id": "run-20261130T184548025150Z-a32c43",
+        "first_seen": "2026-11-30T18:45:54.286Z",
+        "id": "33983bacddb794b2",
+        "last_seen": "2026-11-30T18:45:54.286Z",
+        "occurrences": 1,
+        "profile": "mobile-safari-ish",
+        "resolution": null,
+        "rule_id": "dataflow.exfiltration",
+        "severity": "critical",
+        "state": "open",
+        "target": "lab-checkout",
+        "title": "Canary pan sent to http://127.0.0.1:62008 by http://127.0.0.1:62007/lib/beacon.js (base64)"
+      },
+      {
+        "change_type": "exfiltration",
+        "detector": "dataflow",
+        "events": [
+          {
+            "actor": "blink",
+            "at": "2026-11-30T18:46:02.387Z",
+            "from_state": null,
+            "note": "",
+            "to_state": "open"
+          }
+        ],
+        "fingerprint": "609a34e8e78b8b0950e5cc73a1eb1250829d109a318107b3843bdc8975246e29",
+        "first_run_id": "run-20261130T184555966358Z-a69691",
+        "first_seen": "2026-11-30T18:46:02.387Z",
+        "id": "609a34e8e78b8b09",
+        "last_seen": "2026-11-30T18:46:02.387Z",
+        "occurrences": 1,
+        "profile": "desktop-chrome",
+        "resolution": null,
+        "rule_id": "dataflow.exfiltration",
+        "severity": "critical",
+        "state": "open",
+        "target": "lab-checkout",
+        "title": "Canary pan sent to ws://127.0.0.1:62008 by http://127.0.0.1:62007/lib/socket.js (hex)"
+      },
+      {
+        "change_type": "exfiltration",
+        "detector": "dataflow",
+        "events": [
+          {
+            "actor": "blink",
+            "at": "2026-11-30T18:46:02.387Z",
+            "from_state": null,
+            "note": "",
+            "to_state": "open"
+          }
+        ],
+        "fingerprint": "a0c1f810c4cb699076b7f1b79fbc7a39c5a02933d3599c50bfc25efbdc629308",
+        "first_run_id": "run-20261130T184555966358Z-a69691",
+        "first_seen": "2026-11-30T18:46:02.387Z",
+        "id": "a0c1f810c4cb6990",
+        "last_seen": "2026-11-30T18:46:02.387Z",
+        "occurrences": 1,
+        "profile": "mobile-safari-ish",
+        "resolution": null,
+        "rule_id": "dataflow.exfiltration",
+        "severity": "critical",
+        "state": "open",
+        "target": "lab-checkout",
+        "title": "Canary pan sent to ws://127.0.0.1:62008 by http://127.0.0.1:62007/lib/socket.js (hex)"
+      },
+      {
+        "change_type": "hash_mismatch",
+        "detector": "inventory",
+        "events": [
+          {
+            "actor": "blink",
+            "at": "2026-11-30T18:46:41.325Z",
+            "from_state": null,
+            "note": "",
+            "to_state": "open"
+          }
+        ],
+        "fingerprint": "aba13a081cae8584bf28289ecfbaf7596f9b3b769a055c8e3992838bf1299999",
+        "first_run_id": "run-20261130T184635142141Z-3e23fa",
+        "first_seen": "2026-11-30T18:46:41.325Z",
+        "id": "aba13a081cae8584",
+        "last_seen": "2026-11-30T18:46:41.325Z",
+        "occurrences": 1,
+        "profile": "desktop-chrome",
+        "resolution": null,
+        "rule_id": "inventory.hash-mismatch",
+        "severity": "critical",
+        "state": "open",
+        "target": "lab-checkout",
+        "title": "Approved script content changed: 127-0-0-1-62007-lib-widget-js"
+      },
+      {
+        "change_type": "sri_mismatch",
+        "detector": "scripts",
+        "events": [
+          {
+            "actor": "blink",
+            "at": "2026-11-30T18:46:41.325Z",
+            "from_state": null,
+            "note": "",
+            "to_state": "open"
+          }
+        ],
+        "fingerprint": "e9a06f75295697bab7fe89d075e4c957f0381c02cdbac283bf5463dd6fa25156",
+        "first_run_id": "run-20261130T184635142141Z-3e23fa",
+        "first_seen": "2026-11-30T18:46:41.325Z",
+        "id": "e9a06f75295697ba",
+        "last_seen": "2026-11-30T18:46:41.325Z",
+        "occurrences": 1,
+        "profile": "desktop-chrome",
+        "resolution": null,
+        "rule_id": "scripts.sri-mismatch",
+        "severity": "critical",
+        "state": "open",
+        "target": "lab-checkout",
+        "title": "Script content does not match its integrity attribute: http://127.0.0.1:62007/lib/widget.js"
+      },
+      {
+        "change_type": "hash_mismatch",
+        "detector": "inventory",
+        "events": [
+          {
+            "actor": "blink",
+            "at": "2026-11-30T18:46:41.325Z",
+            "from_state": null,
+            "note": "",
+            "to_state": "open"
+          }
+        ],
+        "fingerprint": "fb5b134800942014cee22ea73ea542c6a9016395af6bff98567ebb9408519003",
+        "first_run_id": "run-20261130T184635142141Z-3e23fa",
+        "first_seen": "2026-11-30T18:46:41.325Z",
+        "id": "fb5b134800942014",
+        "last_seen": "2026-11-30T18:46:41.325Z",
+        "occurrences": 1,
+        "profile": "mobile-safari-ish",
+        "resolution": null,
+        "rule_id": "inventory.hash-mismatch",
+        "severity": "critical",
+        "state": "open",
+        "target": "lab-checkout",
+        "title": "Approved script content changed: 127-0-0-1-62007-lib-widget-js"
+      },
+      {
+        "change_type": "sri_mismatch",
+        "detector": "scripts",
+        "events": [
+          {
+            "actor": "blink",
+            "at": "2026-11-30T18:46:41.325Z",
+            "from_state": null,
+            "note": "",
+            "to_state": "open"
+          }
+        ],
+        "fingerprint": "ff1c34979733998f3a1332cfb072782c5ed88efe682df41f04f193c71e1cd168",
+        "first_run_id": "run-20261130T184635142141Z-3e23fa",
+        "first_seen": "2026-11-30T18:46:41.325Z",
+        "id": "ff1c34979733998f",
+        "last_seen": "2026-11-30T18:46:41.325Z",
+        "occurrences": 1,
+        "profile": "mobile-safari-ish",
+        "resolution": null,
+        "rule_id": "scripts.sri-mismatch",
+        "severity": "critical",
+        "state": "open",
+        "target": "lab-checkout",
+        "title": "Script content does not match its integrity attribute: http://127.0.0.1:62007/lib/widget.js"
+      },
+      {
+        "change_type": "unapproved",
+        "detector": "inventory",
+        "events": [
+          {
+            "actor": "blink",
+            "at": "2026-11-30T18:44:20.739Z",
+            "from_state": null,
+            "note": "",
+            "to_state": "open"
+          }
+        ],
+        "fingerprint": "bcb2e60bc62a47d83f24a7f3cfb708b7bf940de4e862dcec2fd0fd0435d4e728",
+        "first_run_id": "run-20261130T184414347550Z-3687f1",
+        "first_seen": "2026-11-30T18:44:20.739Z",
+        "id": "bcb2e60bc62a47d8",
+        "last_seen": "2026-11-30T18:44:20.739Z",
+        "occurrences": 1,
+        "profile": "desktop-chrome",
+        "resolution": null,
+        "rule_id": "inventory.unapproved.new",
+        "severity": "high",
+        "state": "open",
+        "target": "lab-checkout",
+        "title": "Script is not approved in the inventory: http://127.0.0.1:62007/lib/analytics.js"
+      },
+      {
+        "change_type": "added",
+        "detector": "scripts",
+        "events": [
+          {
+            "actor": "blink",
+            "at": "2026-11-30T18:44:20.739Z",
+            "from_state": null,
+            "note": "",
+            "to_state": "open"
+          }
+        ],
+        "fingerprint": "30692ee4015a583bf7224f265438cc8454ab35c094a4b55c75b28e92c2e692be",
+        "first_run_id": "run-20261130T184414347550Z-3687f1",
+        "first_seen": "2026-11-30T18:44:20.739Z",
+        "id": "30692ee4015a583b",
+        "last_seen": "2026-11-30T18:44:20.739Z",
+        "occurrences": 1,
+        "profile": "desktop-chrome",
+        "resolution": null,
+        "rule_id": "scripts.added.third-party",
+        "severity": "high",
+        "state": "open",
+        "target": "lab-checkout",
+        "title": "New third-party script: http://127.0.0.1:62007/lib/analytics.js"
+      },
+      {
+        "change_type": "unapproved",
+        "detector": "inventory",
+        "events": [
+          {
+            "actor": "blink",
+            "at": "2026-11-30T18:44:20.739Z",
+            "from_state": null,
+            "note": "",
+            "to_state": "open"
+          }
+        ],
+        "fingerprint": "0e64164353d72734168a3d72aea63a2a6473b407ae0afa33e0224b9153666e5c",
+        "first_run_id": "run-20261130T184414347550Z-3687f1",
+        "first_seen": "2026-11-30T18:44:20.739Z",
+        "id": "0e64164353d72734",
+        "last_seen": "2026-11-30T18:44:20.739Z",
+        "occurrences": 1,
+        "profile": "mobile-safari-ish",
+        "resolution": null,
+        "rule_id": "inventory.unapproved.new",
+        "severity": "high",
+        "state": "open",
+        "target": "lab-checkout",
+        "title": "Script is not approved in the inventory: http://127.0.0.1:62007/lib/analytics.js"
+      },
+      {
+        "change_type": "added",
+        "detector": "scripts",
+        "events": [
+          {
+            "actor": "blink",
+            "at": "2026-11-30T18:44:20.739Z",
+            "from_state": null,
+            "note": "",
+            "to_state": "open"
+          }
+        ],
+        "fingerprint": "48a7f3530a0b07d11eaa0361a6155fc044a38484e906698112cf2fe9828c4663",
+        "first_run_id": "run-20261130T184414347550Z-3687f1",
+        "first_seen": "2026-11-30T18:44:20.739Z",
+        "id": "48a7f3530a0b07d1",
+        "last_seen": "2026-11-30T18:44:20.739Z",
+        "occurrences": 1,
+        "profile": "mobile-safari-ish",
+        "resolution": null,
+        "rule_id": "scripts.added.third-party",
+        "severity": "high",
+        "state": "open",
+        "target": "lab-checkout",
+        "title": "New third-party script: http://127.0.0.1:62007/lib/analytics.js"
+      },
+      {
+        "change_type": "hash_changed",
+        "detector": "scripts",
+        "events": [
+          {
+            "actor": "blink",
+            "at": "2026-11-30T18:44:29.100Z",
+            "from_state": null,
+            "note": "",
+            "to_state": "open"
+          }
+        ],
+        "fingerprint": "684d5fb6d8ba01380ebc265f2845c332716a7c6a03de93398ed00dfebd1ea47f",
+        "first_run_id": "run-20261130T184422584006Z-4f12ea",
+        "first_seen": "2026-11-30T18:44:29.100Z",
+        "id": "684d5fb6d8ba0138",
+        "last_seen": "2026-11-30T18:44:29.100Z",
+        "occurrences": 1,
+        "profile": "desktop-chrome",
+        "resolution": null,
+        "rule_id": "scripts.hash-changed",
+        "severity": "high",
+        "state": "open",
+        "target": "lab-checkout",
+        "title": "Content of first-party script changed: http://127.0.0.1:62006/static/app.js"
+      },
+      {
+        "change_type": "hash_changed",
+        "detector": "scripts",
+        "events": [
+          {
+            "actor": "blink",
+            "at": "2026-11-30T18:44:29.100Z",
+            "from_state": null,
+            "note": "",
+            "to_state": "open"
+          }
+        ],
+        "fingerprint": "49b99128fe54aed5737162b528323297c08665c5e9eed62fc447ff2cc06be00c",
+        "first_run_id": "run-20261130T184422584006Z-4f12ea",
+        "first_seen": "2026-11-30T18:44:29.100Z",
+        "id": "49b99128fe54aed5",
+        "last_seen": "2026-11-30T18:44:29.100Z",
+        "occurrences": 1,
+        "profile": "mobile-safari-ish",
+        "resolution": null,
+        "rule_id": "scripts.hash-changed",
+        "severity": "high",
+        "state": "open",
+        "target": "lab-checkout",
+        "title": "Content of first-party script changed: http://127.0.0.1:62006/static/app.js"
+      },
+      {
+        "change_type": "region_changed",
+        "detector": "dom",
+        "events": [
+          {
+            "actor": "blink",
+            "at": "2026-11-30T18:44:36.814Z",
+            "from_state": null,
+            "note": "",
+            "to_state": "open"
+          }
+        ],
+        "fingerprint": "c89305a38ceb3423ff5a053c44257c0635d5c5b03324c05a7e4b0d5ffaf45709",
+        "first_run_id": "run-20261130T184430551643Z-48a621",
+        "first_seen": "2026-11-30T18:44:36.814Z",
+        "id": "c89305a38ceb3423",
+        "last_seen": "2026-11-30T18:46:41.325Z",
+        "occurrences": 4,
+        "profile": "desktop-chrome",
+        "resolution": null,
+        "rule_id": "dom.region-changed",
+        "severity": "high",
+        "state": "open",
+        "target": "lab-checkout",
+        "title": "Payment region structure changed: +0 -0 ~1"
+      },
+      {
+        "change_type": "unapproved",
+        "detector": "inventory",
+        "events": [
+          {
+            "actor": "blink",
+            "at": "2026-11-30T18:44:36.814Z",
+            "from_state": null,
+            "note": "",
+            "to_state": "open"
+          }
+        ],
+        "fingerprint": "4b93b7c5b7a4fa07cc3b6d93b57c66fbcfacc9aa48ac399c61bc279f468d6d99",
+        "first_run_id": "run-20261130T184430551643Z-48a621",
+        "first_seen": "2026-11-30T18:44:36.814Z",
+        "id": "4b93b7c5b7a4fa07",
+        "last_seen": "2026-11-30T18:44:36.814Z",
+        "occurrences": 1,
+        "profile": "desktop-chrome",
+        "resolution": null,
+        "rule_id": "inventory.unapproved.new",
+        "severity": "high",
+        "state": "open",
+        "target": "lab-checkout",
+        "title": "Script is not approved in the inventory: inline:sha384-SD+XICfGwifmvYW7BjdTvtcs4U6vkw/y3CbghwhB/9XNATV9KyfDDk/D4eLiEpNM"
+      },
+      {
+        "change_type": "inline_added",
+        "detector": "scripts",
+        "events": [
+          {
+            "actor": "blink",
+            "at": "2026-11-30T18:44:36.814Z",
+            "from_state": null,
+            "note": "",
+            "to_state": "open"
+          }
+        ],
+        "fingerprint": "dcea909b711ed930c568c21739e4bfdaf282a7aca88f5b7452edbb82785ba92d",
+        "first_run_id": "run-20261130T184430551643Z-48a621",
+        "first_seen": "2026-11-30T18:44:36.814Z",
+        "id": "dcea909b711ed930",
+        "last_seen": "2026-11-30T18:44:36.814Z",
+        "occurrences": 1,
+        "profile": "desktop-chrome",
+        "resolution": null,
+        "rule_id": "scripts.inline-added",
+        "severity": "high",
+        "state": "open",
+        "target": "lab-checkout",
+        "title": "New inline script (81 bytes)"
+      },
+      {
+        "change_type": "region_changed",
+        "detector": "dom",
+        "events": [
+          {
+            "actor": "blink",
+            "at": "2026-11-30T18:44:36.814Z",
+            "from_state": null,
+            "note": "",
+            "to_state": "open"
+          }
+        ],
+        "fingerprint": "b2df595e4599b45821f9aa572f696fe3c9ddbf7b90f5c387e0c0d8dd77f4e398",
+        "first_run_id": "run-20261130T184430551643Z-48a621",
+        "first_seen": "2026-11-30T18:44:36.814Z",
+        "id": "b2df595e4599b458",
+        "last_seen": "2026-11-30T18:46:41.325Z",
+        "occurrences": 4,
+        "profile": "mobile-safari-ish",
+        "resolution": null,
+        "rule_id": "dom.region-changed",
+        "severity": "high",
+        "state": "open",
+        "target": "lab-checkout",
+        "title": "Payment region structure changed: +0 -0 ~1"
+      },
+      {
+        "change_type": "unapproved",
+        "detector": "inventory",
+        "events": [
+          {
+            "actor": "blink",
+            "at": "2026-11-30T18:44:36.814Z",
+            "from_state": null,
+            "note": "",
+            "to_state": "open"
+          }
+        ],
+        "fingerprint": "b862fe2d5ab2859d934372544a91d653e6df34164d84875a21f9e5eda698f53c",
+        "first_run_id": "run-20261130T184430551643Z-48a621",
+        "first_seen": "2026-11-30T18:44:36.814Z",
+        "id": "b862fe2d5ab2859d",
+        "last_seen": "2026-11-30T18:44:36.814Z",
+        "occurrences": 1,
+        "profile": "mobile-safari-ish",
+        "resolution": null,
+        "rule_id": "inventory.unapproved.new",
+        "severity": "high",
+        "state": "open",
+        "target": "lab-checkout",
+        "title": "Script is not approved in the inventory: inline:sha384-SD+XICfGwifmvYW7BjdTvtcs4U6vkw/y3CbghwhB/9XNATV9KyfDDk/D4eLiEpNM"
+      },
+      {
+        "change_type": "inline_added",
+        "detector": "scripts",
+        "events": [
+          {
+            "actor": "blink",
+            "at": "2026-11-30T18:44:36.814Z",
+            "from_state": null,
+            "note": "",
+            "to_state": "open"
+          }
+        ],
+        "fingerprint": "28df401e89023d1e9d9e223ea92f7fa2ca0dec63651854c5e0e1c7bad955180b",
+        "first_run_id": "run-20261130T184430551643Z-48a621",
+        "first_seen": "2026-11-30T18:44:36.814Z",
+        "id": "28df401e89023d1e",
+        "last_seen": "2026-11-30T18:44:36.814Z",
+        "occurrences": 1,
+        "profile": "mobile-safari-ish",
+        "resolution": null,
+        "rule_id": "scripts.inline-added",
+        "severity": "high",
+        "state": "open",
+        "target": "lab-checkout",
+        "title": "New inline script (81 bytes)"
+      },
+      {
+        "change_type": "csp_removed",
+        "detector": "headers",
+        "events": [
+          {
+            "actor": "blink",
+            "at": "2026-11-30T18:44:46.192Z",
+            "from_state": null,
+            "note": "",
+            "to_state": "open"
+          }
+        ],
+        "fingerprint": "8e35b819437aa2a92e894f6a5b96be4529f944ccd64c2f8e2ea92a1a00cf1f3f",
+        "first_run_id": "run-20261130T184439486079Z-4b2889",
+        "first_seen": "2026-11-30T18:44:46.192Z",
+        "id": "8e35b819437aa2a9",
+        "last_seen": "2026-11-30T18:44:46.192Z",
+        "occurrences": 1,
+        "profile": "desktop-chrome",
+        "resolution": null,
+        "rule_id": "headers.csp-removed",
+        "severity": "high",
+        "state": "open",
+        "target": "lab-checkout",
+        "title": "Content-Security-Policy header removed"
+      },
+      {
+        "change_type": "csp_removed",
+        "detector": "headers",
+        "events": [
+          {
+            "actor": "blink",
+            "at": "2026-11-30T18:44:46.192Z",
+            "from_state": null,
+            "note": "",
+            "to_state": "open"
+          }
+        ],
+        "fingerprint": "9d91390058db7a4789cf7d42d7c0d1857aa90a8a3bb9cbbf26047954ce46a81d",
+        "first_run_id": "run-20261130T184439486079Z-4b2889",
+        "first_seen": "2026-11-30T18:44:46.192Z",
+        "id": "9d91390058db7a47",
+        "last_seen": "2026-11-30T18:44:46.192Z",
+        "occurrences": 1,
+        "profile": "mobile-safari-ish",
+        "resolution": null,
+        "rule_id": "headers.csp-removed",
+        "severity": "high",
+        "state": "open",
+        "target": "lab-checkout",
+        "title": "Content-Security-Policy header removed"
+      },
+      {
+        "change_type": "csp_weakened",
+        "detector": "headers",
+        "events": [
+          {
+            "actor": "blink",
+            "at": "2026-11-30T18:44:54.480Z",
+            "from_state": null,
+            "note": "",
+            "to_state": "open"
+          }
+        ],
+        "fingerprint": "e6f47da1770e5cb673afa213bba4431a596e4007fd64ca9ea7dfae330834e12e",
+        "first_run_id": "run-20261130T184448094305Z-314fac",
+        "first_seen": "2026-11-30T18:44:54.480Z",
+        "id": "e6f47da1770e5cb6",
+        "last_seen": "2026-11-30T18:44:54.480Z",
+        "occurrences": 1,
+        "profile": "desktop-chrome",
+        "resolution": null,
+        "rule_id": "headers.csp-weakened",
+        "severity": "high",
+        "state": "open",
+        "target": "lab-checkout",
+        "title": "Content-Security-Policy weakened: unsafe-inline"
+      },
+      {
+        "change_type": "csp_weakened",
+        "detector": "headers",
+        "events": [
+          {
+            "actor": "blink",
+            "at": "2026-11-30T18:44:54.480Z",
+            "from_state": null,
+            "note": "",
+            "to_state": "open"
+          }
+        ],
+        "fingerprint": "15e1f5e5783662017f050ebcb984aac4e43e508aeb8521b218e086a5de7eb36a",
+        "first_run_id": "run-20261130T184448094305Z-314fac",
+        "first_seen": "2026-11-30T18:44:54.480Z",
+        "id": "15e1f5e578366201",
+        "last_seen": "2026-11-30T18:44:54.480Z",
+        "occurrences": 1,
+        "profile": "mobile-safari-ish",
+        "resolution": null,
+        "rule_id": "headers.csp-weakened",
+        "severity": "high",
+        "state": "open",
+        "target": "lab-checkout",
+        "title": "Content-Security-Policy weakened: unsafe-inline"
+      },
+      {
+        "change_type": "iframe_added",
+        "detector": "forms",
+        "events": [
+          {
+            "actor": "blink",
+            "at": "2026-11-30T18:45:15.000Z",
+            "from_state": null,
+            "note": "",
+            "to_state": "open"
+          }
+        ],
+        "fingerprint": "5d79c147158906e60fdd7fa69e1bf42f3a09269bed024196208397b3e33c29eb",
+        "first_run_id": "run-20261130T184507182618Z-4cc186",
+        "first_seen": "2026-11-30T18:45:15.000Z",
+        "id": "5d79c147158906e6",
+        "last_seen": "2026-11-30T18:45:15.000Z",
+        "occurrences": 1,
+        "profile": "desktop-chrome",
+        "resolution": null,
+        "rule_id": "forms.iframe-added.hidden",
+        "severity": "high",
+        "state": "open",
+        "target": "lab-checkout",
+        "title": "New hidden iframe: http://127.0.0.1:62008/frame"
+      },
+      {
+        "change_type": "new_destination",
+        "detector": "network",
+        "events": [
+          {
+            "actor": "blink",
+            "at": "2026-11-30T18:45:15.000Z",
+            "from_state": null,
+            "note": "",
+            "to_state": "open"
+          }
+        ],
+        "fingerprint": "44241ee982c52707d2ec87705e815598e2930c1b7b833d0743a04379b9dc5509",
+        "first_run_id": "run-20261130T184507182618Z-4cc186",
+        "first_seen": "2026-11-30T18:45:15.000Z",
+        "id": "44241ee982c52707",
+        "last_seen": "2026-11-30T18:46:17.905Z",
+        "occurrences": 4,
+        "profile": "desktop-chrome",
+        "resolution": null,
+        "rule_id": "network.new-destination.sends-data",
+        "severity": "high",
+        "state": "open",
+        "target": "lab-checkout",
+        "title": "New network destination http://127.0.0.1:62008 (POST; ping)"
+      },
+      {
+        "change_type": "iframe_added",
+        "detector": "forms",
+        "events": [
+          {
+            "actor": "blink",
+            "at": "2026-11-30T18:45:15.000Z",
+            "from_state": null,
+            "note": "",
+            "to_state": "open"
+          }
+        ],
+        "fingerprint": "8a251f9345174d7b19a9c3b17242fe0f231f039812ad955253bd2a05280f926e",
+        "first_run_id": "run-20261130T184507182618Z-4cc186",
+        "first_seen": "2026-11-30T18:45:15.000Z",
+        "id": "8a251f9345174d7b",
+        "last_seen": "2026-11-30T18:45:15.000Z",
+        "occurrences": 1,
+        "profile": "mobile-safari-ish",
+        "resolution": null,
+        "rule_id": "forms.iframe-added.hidden",
+        "severity": "high",
+        "state": "open",
+        "target": "lab-checkout",
+        "title": "New hidden iframe: http://127.0.0.1:62008/frame"
+      },
+      {
+        "change_type": "new_destination",
+        "detector": "network",
+        "events": [
+          {
+            "actor": "blink",
+            "at": "2026-11-30T18:45:15.000Z",
+            "from_state": null,
+            "note": "",
+            "to_state": "open"
+          }
+        ],
+        "fingerprint": "8921d0d2f0d095bd637ce60c284982cdca9f8fc6fe54b9c83d35ca2debe1b37a",
+        "first_run_id": "run-20261130T184507182618Z-4cc186",
+        "first_seen": "2026-11-30T18:45:15.000Z",
+        "id": "8921d0d2f0d095bd",
+        "last_seen": "2026-11-30T18:46:17.905Z",
+        "occurrences": 4,
+        "profile": "mobile-safari-ish",
+        "resolution": null,
+        "rule_id": "network.new-destination.sends-data",
+        "severity": "high",
+        "state": "open",
+        "target": "lab-checkout",
+        "title": "New network destination http://127.0.0.1:62008 (POST; ping)"
+      },
+      {
+        "change_type": "region_changed",
+        "detector": "visual",
+        "events": [
+          {
+            "actor": "blink",
+            "at": "2026-11-30T18:45:23.165Z",
+            "from_state": null,
+            "note": "",
+            "to_state": "open"
+          }
+        ],
+        "fingerprint": "a370d784fe36f7905ceda957781636a14a0c034e4bb60f9fc8d514562d6aa9e7",
+        "first_run_id": "run-20261130T184516705203Z-996d90",
+        "first_seen": "2026-11-30T18:45:23.165Z",
+        "id": "a370d784fe36f790",
+        "last_seen": "2026-11-30T18:46:41.325Z",
+        "occurrences": 3,
+        "profile": "desktop-chrome",
+        "resolution": null,
+        "rule_id": "visual.region-changed",
+        "severity": "high",
+        "state": "open",
+        "target": "lab-checkout",
+        "title": "Payment region rendering changed (0.68% of pixels, 9 region(s))"
+      },
+      {
+        "change_type": "region_changed",
+        "detector": "visual",
+        "events": [
+          {
+            "actor": "blink",
+            "at": "2026-11-30T18:45:23.165Z",
+            "from_state": null,
+            "note": "",
+            "to_state": "open"
+          }
+        ],
+        "fingerprint": "f4255819fdd508483480afd622109d8d6de7632ed16660da1eab5287a25642d6",
+        "first_run_id": "run-20261130T184516705203Z-996d90",
+        "first_seen": "2026-11-30T18:45:23.165Z",
+        "id": "f4255819fdd50848",
+        "last_seen": "2026-11-30T18:46:41.325Z",
+        "occurrences": 3,
+        "profile": "mobile-safari-ish",
+        "resolution": null,
+        "rule_id": "visual.region-changed",
+        "severity": "high",
+        "state": "open",
+        "target": "lab-checkout",
+        "title": "Payment region rendering changed (0.91% of pixels, 9 region(s))"
+      },
+      {
+        "change_type": "unapproved",
+        "detector": "inventory",
+        "events": [
+          {
+            "actor": "blink",
+            "at": "2026-11-30T18:45:54.286Z",
+            "from_state": null,
+            "note": "",
+            "to_state": "open"
+          }
+        ],
+        "fingerprint": "b97f54ad4116cb7a8e6aee1ffbf8b596f6248311051d75bef63e6bec87d34b07",
+        "first_run_id": "run-20261130T184548025150Z-a32c43",
+        "first_seen": "2026-11-30T18:45:54.286Z",
+        "id": "b97f54ad4116cb7a",
+        "last_seen": "2026-11-30T18:45:54.286Z",
+        "occurrences": 1,
+        "profile": "desktop-chrome",
+        "resolution": null,
+        "rule_id": "inventory.unapproved.new",
+        "severity": "high",
+        "state": "open",
+        "target": "lab-checkout",
+        "title": "Script is not approved in the inventory: http://127.0.0.1:62007/lib/beacon.js"
+      },
+      {
+        "change_type": "added",
+        "detector": "scripts",
+        "events": [
+          {
+            "actor": "blink",
+            "at": "2026-11-30T18:45:54.286Z",
+            "from_state": null,
+            "note": "",
+            "to_state": "open"
+          }
+        ],
+        "fingerprint": "01088e7d463a677a40781a06121d627361fc21cd54f20850195f846dad6fbfe5",
+        "first_run_id": "run-20261130T184548025150Z-a32c43",
+        "first_seen": "2026-11-30T18:45:54.286Z",
+        "id": "01088e7d463a677a",
+        "last_seen": "2026-11-30T18:45:54.286Z",
+        "occurrences": 1,
+        "profile": "desktop-chrome",
+        "resolution": null,
+        "rule_id": "scripts.added.third-party",
+        "severity": "high",
+        "state": "open",
+        "target": "lab-checkout",
+        "title": "New third-party script: http://127.0.0.1:62007/lib/beacon.js"
+      },
+      {
+        "change_type": "unapproved",
+        "detector": "inventory",
+        "events": [
+          {
+            "actor": "blink",
+            "at": "2026-11-30T18:45:54.286Z",
+            "from_state": null,
+            "note": "",
+            "to_state": "open"
+          }
+        ],
+        "fingerprint": "b3bbe374536909528e42fa3846c882942c1df39750987275ae62027fbc54d4d5",
+        "first_run_id": "run-20261130T184548025150Z-a32c43",
+        "first_seen": "2026-11-30T18:45:54.286Z",
+        "id": "b3bbe37453690952",
+        "last_seen": "2026-11-30T18:45:54.286Z",
+        "occurrences": 1,
+        "profile": "mobile-safari-ish",
+        "resolution": null,
+        "rule_id": "inventory.unapproved.new",
+        "severity": "high",
+        "state": "open",
+        "target": "lab-checkout",
+        "title": "Script is not approved in the inventory: http://127.0.0.1:62007/lib/beacon.js"
+      },
+      {
+        "change_type": "added",
+        "detector": "scripts",
+        "events": [
+          {
+            "actor": "blink",
+            "at": "2026-11-30T18:45:54.286Z",
+            "from_state": null,
+            "note": "",
+            "to_state": "open"
+          }
+        ],
+        "fingerprint": "d69b78ae329342a303483f8c3fcdf36ebf55de63f3f0420293530041ac4970a5",
+        "first_run_id": "run-20261130T184548025150Z-a32c43",
+        "first_seen": "2026-11-30T18:45:54.286Z",
+        "id": "d69b78ae329342a3",
+        "last_seen": "2026-11-30T18:45:54.286Z",
+        "occurrences": 1,
+        "profile": "mobile-safari-ish",
+        "resolution": null,
+        "rule_id": "scripts.added.third-party",
+        "severity": "high",
+        "state": "open",
+        "target": "lab-checkout",
+        "title": "New third-party script: http://127.0.0.1:62007/lib/beacon.js"
+      },
+      {
+        "change_type": "unapproved",
+        "detector": "inventory",
+        "events": [
+          {
+            "actor": "blink",
+            "at": "2026-11-30T18:46:02.387Z",
+            "from_state": null,
+            "note": "",
+            "to_state": "open"
+          }
+        ],
+        "fingerprint": "9442c1a9460470a5cb27a40d66c759bf1367008830c46f819f6ed20c570ba6ba",
+        "first_run_id": "run-20261130T184555966358Z-a69691",
+        "first_seen": "2026-11-30T18:46:02.387Z",
+        "id": "9442c1a9460470a5",
+        "last_seen": "2026-11-30T18:46:02.387Z",
+        "occurrences": 1,
+        "profile": "desktop-chrome",
+        "resolution": null,
+        "rule_id": "inventory.unapproved.new",
+        "severity": "high",
+        "state": "open",
+        "target": "lab-checkout",
+        "title": "Script is not approved in the inventory: http://127.0.0.1:62007/lib/socket.js"
+      },
+      {
+        "change_type": "new_destination",
+        "detector": "network",
+        "events": [
+          {
+            "actor": "blink",
+            "at": "2026-11-30T18:46:02.387Z",
+            "from_state": null,
+            "note": "",
+            "to_state": "open"
+          }
+        ],
+        "fingerprint": "1fc946ac72ca07d1474bddc4024600392b0322763253680b64e7d4faf3806f92",
+        "first_run_id": "run-20261130T184555966358Z-a69691",
+        "first_seen": "2026-11-30T18:46:02.387Z",
+        "id": "1fc946ac72ca07d1",
+        "last_seen": "2026-11-30T18:46:02.387Z",
+        "occurrences": 1,
+        "profile": "desktop-chrome",
+        "resolution": null,
+        "rule_id": "network.new-destination.websocket",
+        "severity": "high",
+        "state": "open",
+        "target": "lab-checkout",
+        "title": "New network destination ws://127.0.0.1:62008 (GET; websocket)"
+      },
+      {
+        "change_type": "added",
+        "detector": "scripts",
+        "events": [
+          {
+            "actor": "blink",
+            "at": "2026-11-30T18:46:02.387Z",
+            "from_state": null,
+            "note": "",
+            "to_state": "open"
+          }
+        ],
+        "fingerprint": "459bc8e9074ebbf4754def7c789b28fbd31caebab40417b46a2ca8133531a5c2",
+        "first_run_id": "run-20261130T184555966358Z-a69691",
+        "first_seen": "2026-11-30T18:46:02.387Z",
+        "id": "459bc8e9074ebbf4",
+        "last_seen": "2026-11-30T18:46:02.387Z",
+        "occurrences": 1,
+        "profile": "desktop-chrome",
+        "resolution": null,
+        "rule_id": "scripts.added.third-party",
+        "severity": "high",
+        "state": "open",
+        "target": "lab-checkout",
+        "title": "New third-party script: http://127.0.0.1:62007/lib/socket.js"
+      },
+      {
+        "change_type": "unapproved",
+        "detector": "inventory",
+        "events": [
+          {
+            "actor": "blink",
+            "at": "2026-11-30T18:46:02.387Z",
+            "from_state": null,
+            "note": "",
+            "to_state": "open"
+          }
+        ],
+        "fingerprint": "6a6a530ea203dc0eadcb78ba4c9adee43f169b818cfe169f8da9f47dcc392280",
+        "first_run_id": "run-20261130T184555966358Z-a69691",
+        "first_seen": "2026-11-30T18:46:02.387Z",
+        "id": "6a6a530ea203dc0e",
+        "last_seen": "2026-11-30T18:46:02.387Z",
+        "occurrences": 1,
+        "profile": "mobile-safari-ish",
+        "resolution": null,
+        "rule_id": "inventory.unapproved.new",
+        "severity": "high",
+        "state": "open",
+        "target": "lab-checkout",
+        "title": "Script is not approved in the inventory: http://127.0.0.1:62007/lib/socket.js"
+      },
+      {
+        "change_type": "new_destination",
+        "detector": "network",
+        "events": [
+          {
+            "actor": "blink",
+            "at": "2026-11-30T18:46:02.387Z",
+            "from_state": null,
+            "note": "",
+            "to_state": "open"
+          }
+        ],
+        "fingerprint": "37f2d4e8468e0d32d2b6c651018bec8d98f37a527b0418efd012a34ba3ed3732",
+        "first_run_id": "run-20261130T184555966358Z-a69691",
+        "first_seen": "2026-11-30T18:46:02.387Z",
+        "id": "37f2d4e8468e0d32",
+        "last_seen": "2026-11-30T18:46:02.387Z",
+        "occurrences": 1,
+        "profile": "mobile-safari-ish",
+        "resolution": null,
+        "rule_id": "network.new-destination.websocket",
+        "severity": "high",
+        "state": "open",
+        "target": "lab-checkout",
+        "title": "New network destination ws://127.0.0.1:62008 (GET; websocket)"
+      },
+      {
+        "change_type": "added",
+        "detector": "scripts",
+        "events": [
+          {
+            "actor": "blink",
+            "at": "2026-11-30T18:46:02.387Z",
+            "from_state": null,
+            "note": "",
+            "to_state": "open"
+          }
+        ],
+        "fingerprint": "2dd6a232170852172d34a78cea92eef3710ce9747c82b5ea2505a67c496b2610",
+        "first_run_id": "run-20261130T184555966358Z-a69691",
+        "first_seen": "2026-11-30T18:46:02.387Z",
+        "id": "2dd6a23217085217",
+        "last_seen": "2026-11-30T18:46:02.387Z",
+        "occurrences": 1,
+        "profile": "mobile-safari-ish",
+        "resolution": null,
+        "rule_id": "scripts.added.third-party",
+        "severity": "high",
+        "state": "open",
+        "target": "lab-checkout",
+        "title": "New third-party script: http://127.0.0.1:62007/lib/socket.js"
+      },
+      {
+        "change_type": "field_read",
+        "detector": "dataflow",
+        "events": [
+          {
+            "actor": "blink",
+            "at": "2026-11-30T18:46:10.004Z",
+            "from_state": null,
+            "note": "",
+            "to_state": "open"
+          }
+        ],
+        "fingerprint": "95d691a112667da4f923bf87820819bfaaeefbf8b88e83098f99d1351ddbe433",
+        "first_run_id": "run-20261130T184603777331Z-13bacd",
+        "first_seen": "2026-11-30T18:46:10.004Z",
+        "id": "95d691a112667da4",
+        "last_seen": "2026-11-30T18:46:17.905Z",
+        "occurrences": 2,
+        "profile": "desktop-chrome",
+        "resolution": null,
+        "rule_id": "dataflow.field-read",
+        "severity": "high",
+        "state": "open",
+        "target": "lab-checkout",
+        "title": "Unapproved script read payment field(s) pan: http://127.0.0.1:62007/lib/reader.js"
+      },
+      {
+        "change_type": "unapproved",
+        "detector": "inventory",
+        "events": [
+          {
+            "actor": "blink",
+            "at": "2026-11-30T18:46:10.004Z",
+            "from_state": null,
+            "note": "",
+            "to_state": "open"
+          }
+        ],
+        "fingerprint": "b56917fcb136b03a971385b81871ea76cb8454185d24bb7d75618e9541c935b0",
+        "first_run_id": "run-20261130T184603777331Z-13bacd",
+        "first_seen": "2026-11-30T18:46:10.004Z",
+        "id": "b56917fcb136b03a",
+        "last_seen": "2026-11-30T18:46:17.905Z",
+        "occurrences": 2,
+        "profile": "desktop-chrome",
+        "resolution": null,
+        "rule_id": "inventory.unapproved.new",
+        "severity": "high",
+        "state": "open",
+        "target": "lab-checkout",
+        "title": "Script is not approved in the inventory: http://127.0.0.1:62007/lib/reader.js"
+      },
+      {
+        "change_type": "added",
+        "detector": "scripts",
+        "events": [
+          {
+            "actor": "blink",
+            "at": "2026-11-30T18:46:10.004Z",
+            "from_state": null,
+            "note": "",
+            "to_state": "open"
+          }
+        ],
+        "fingerprint": "6fcdef4b13b27b635c46260fb3d954d1539a13a82d72c9511a8e7d5088710913",
+        "first_run_id": "run-20261130T184603777331Z-13bacd",
+        "first_seen": "2026-11-30T18:46:10.004Z",
+        "id": "6fcdef4b13b27b63",
+        "last_seen": "2026-11-30T18:46:17.905Z",
+        "occurrences": 2,
+        "profile": "desktop-chrome",
+        "resolution": null,
+        "rule_id": "scripts.added.third-party",
+        "severity": "high",
+        "state": "open",
+        "target": "lab-checkout",
+        "title": "New third-party script: http://127.0.0.1:62007/lib/reader.js"
+      },
+      {
+        "change_type": "field_read",
+        "detector": "dataflow",
+        "events": [
+          {
+            "actor": "blink",
+            "at": "2026-11-30T18:46:10.004Z",
+            "from_state": null,
+            "note": "",
+            "to_state": "open"
+          }
+        ],
+        "fingerprint": "a77f7d8b9d329b1d3a06cd3be432fd6781937869c39404315fc61923e8aff295",
+        "first_run_id": "run-20261130T184603777331Z-13bacd",
+        "first_seen": "2026-11-30T18:46:10.004Z",
+        "id": "a77f7d8b9d329b1d",
+        "last_seen": "2026-11-30T18:46:17.905Z",
+        "occurrences": 2,
+        "profile": "mobile-safari-ish",
+        "resolution": null,
+        "rule_id": "dataflow.field-read",
+        "severity": "high",
+        "state": "open",
+        "target": "lab-checkout",
+        "title": "Unapproved script read payment field(s) pan: http://127.0.0.1:62007/lib/reader.js"
+      },
+      {
+        "change_type": "unapproved",
+        "detector": "inventory",
+        "events": [
+          {
+            "actor": "blink",
+            "at": "2026-11-30T18:46:10.004Z",
+            "from_state": null,
+            "note": "",
+            "to_state": "open"
+          }
+        ],
+        "fingerprint": "71a3fd1960ad564df502c6b2e8ce86c465e0a1291e9f0b4bbe32cc4ef6307724",
+        "first_run_id": "run-20261130T184603777331Z-13bacd",
+        "first_seen": "2026-11-30T18:46:10.004Z",
+        "id": "71a3fd1960ad564d",
+        "last_seen": "2026-11-30T18:46:17.905Z",
+        "occurrences": 2,
+        "profile": "mobile-safari-ish",
+        "resolution": null,
+        "rule_id": "inventory.unapproved.new",
+        "severity": "high",
+        "state": "open",
+        "target": "lab-checkout",
+        "title": "Script is not approved in the inventory: http://127.0.0.1:62007/lib/reader.js"
+      },
+      {
+        "change_type": "added",
+        "detector": "scripts",
+        "events": [
+          {
+            "actor": "blink",
+            "at": "2026-11-30T18:46:10.004Z",
+            "from_state": null,
+            "note": "",
+            "to_state": "open"
+          }
+        ],
+        "fingerprint": "1987bdd9d9fc0337d127b14e0f8bed727dbbe955575b1e87d043a8815ca3c20b",
+        "first_run_id": "run-20261130T184603777331Z-13bacd",
+        "first_seen": "2026-11-30T18:46:10.004Z",
+        "id": "1987bdd9d9fc0337",
+        "last_seen": "2026-11-30T18:46:17.905Z",
+        "occurrences": 2,
+        "profile": "mobile-safari-ish",
+        "resolution": null,
+        "rule_id": "scripts.added.third-party",
+        "severity": "high",
+        "state": "open",
+        "target": "lab-checkout",
+        "title": "New third-party script: http://127.0.0.1:62007/lib/reader.js"
+      },
+      {
+        "change_type": "correlated",
+        "detector": "dataflow",
+        "events": [
+          {
+            "actor": "blink",
+            "at": "2026-11-30T18:46:17.905Z",
+            "from_state": null,
+            "note": "",
+            "to_state": "open"
+          }
+        ],
+        "fingerprint": "53a2bd2913c86a5eef5bf7dc2b5ce386e299e2f809a5f3d361110018e67f5437",
+        "first_run_id": "run-20261130T184611296468Z-5cf10d",
+        "first_seen": "2026-11-30T18:46:17.905Z",
+        "id": "53a2bd2913c86a5e",
+        "last_seen": "2026-11-30T18:46:17.905Z",
+        "occurrences": 1,
+        "profile": "desktop-chrome",
+        "resolution": null,
+        "rule_id": "dataflow.correlated",
+        "severity": "high",
+        "state": "open",
+        "target": "lab-checkout",
+        "title": "A script that read a payment field and a script from the same source sent data to a new destination http://127.0.0.1:62008: encrypted exfiltration suspected"
+      },
+      {
+        "change_type": "unapproved",
+        "detector": "inventory",
+        "events": [
+          {
+            "actor": "blink",
+            "at": "2026-11-30T18:46:17.905Z",
+            "from_state": null,
+            "note": "",
+            "to_state": "open"
+          }
+        ],
+        "fingerprint": "780fd1df5ef55ef96e4d3488771a88c4cb81678a51103680f82940127139734a",
+        "first_run_id": "run-20261130T184611296468Z-5cf10d",
+        "first_seen": "2026-11-30T18:46:17.905Z",
+        "id": "780fd1df5ef55ef9",
+        "last_seen": "2026-11-30T18:46:17.905Z",
+        "occurrences": 1,
+        "profile": "desktop-chrome",
+        "resolution": null,
+        "rule_id": "inventory.unapproved.new",
+        "severity": "high",
+        "state": "open",
+        "target": "lab-checkout",
+        "title": "Script is not approved in the inventory: http://127.0.0.1:62007/lib/ping.js"
+      },
+      {
+        "change_type": "added",
+        "detector": "scripts",
+        "events": [
+          {
+            "actor": "blink",
+            "at": "2026-11-30T18:46:17.905Z",
+            "from_state": null,
+            "note": "",
+            "to_state": "open"
+          }
+        ],
+        "fingerprint": "919006394083e8e423e51ebd45ab3d8e7512cd4c3913674094bc4218700c5976",
+        "first_run_id": "run-20261130T184611296468Z-5cf10d",
+        "first_seen": "2026-11-30T18:46:17.905Z",
+        "id": "919006394083e8e4",
+        "last_seen": "2026-11-30T18:46:17.905Z",
+        "occurrences": 1,
+        "profile": "desktop-chrome",
+        "resolution": null,
+        "rule_id": "scripts.added.third-party",
+        "severity": "high",
+        "state": "open",
+        "target": "lab-checkout",
+        "title": "New third-party script: http://127.0.0.1:62007/lib/ping.js"
+      },
+      {
+        "change_type": "correlated",
+        "detector": "dataflow",
+        "events": [
+          {
+            "actor": "blink",
+            "at": "2026-11-30T18:46:17.905Z",
+            "from_state": null,
+            "note": "",
+            "to_state": "open"
+          }
+        ],
+        "fingerprint": "bc4bfbf1b1e18843c7f252911f59ef47b99e4e6f903567044561615a5368a535",
+        "first_run_id": "run-20261130T184611296468Z-5cf10d",
+        "first_seen": "2026-11-30T18:46:17.905Z",
+        "id": "bc4bfbf1b1e18843",
+        "last_seen": "2026-11-30T18:46:17.905Z",
+        "occurrences": 1,
+        "profile": "mobile-safari-ish",
+        "resolution": null,
+        "rule_id": "dataflow.correlated",
+        "severity": "high",
+        "state": "open",
+        "target": "lab-checkout",
+        "title": "A script that read a payment field and a script from the same source sent data to a new destination http://127.0.0.1:62008: encrypted exfiltration suspected"
+      },
+      {
+        "change_type": "unapproved",
+        "detector": "inventory",
+        "events": [
+          {
+            "actor": "blink",
+            "at": "2026-11-30T18:46:17.905Z",
+            "from_state": null,
+            "note": "",
+            "to_state": "open"
+          }
+        ],
+        "fingerprint": "870996a104b190f291cfed04abf26664cb2aaf9602cec860871d01284bc71345",
+        "first_run_id": "run-20261130T184611296468Z-5cf10d",
+        "first_seen": "2026-11-30T18:46:17.905Z",
+        "id": "870996a104b190f2",
+        "last_seen": "2026-11-30T18:46:17.905Z",
+        "occurrences": 1,
+        "profile": "mobile-safari-ish",
+        "resolution": null,
+        "rule_id": "inventory.unapproved.new",
+        "severity": "high",
+        "state": "open",
+        "target": "lab-checkout",
+        "title": "Script is not approved in the inventory: http://127.0.0.1:62007/lib/ping.js"
+      },
+      {
+        "change_type": "added",
+        "detector": "scripts",
+        "events": [
+          {
+            "actor": "blink",
+            "at": "2026-11-30T18:46:17.905Z",
+            "from_state": null,
+            "note": "",
+            "to_state": "open"
+          }
+        ],
+        "fingerprint": "2946db4c60cc62f8007caeb89916af6651dd707668bd41fc1f20fa89d27d6900",
+        "first_run_id": "run-20261130T184611296468Z-5cf10d",
+        "first_seen": "2026-11-30T18:46:17.905Z",
+        "id": "2946db4c60cc62f8",
+        "last_seen": "2026-11-30T18:46:17.905Z",
+        "occurrences": 1,
+        "profile": "mobile-safari-ish",
+        "resolution": null,
+        "rule_id": "scripts.added.third-party",
+        "severity": "high",
+        "state": "open",
+        "target": "lab-checkout",
+        "title": "New third-party script: http://127.0.0.1:62007/lib/ping.js"
+      },
+      {
+        "change_type": "unapproved",
+        "detector": "inventory",
+        "events": [
+          {
+            "actor": "blink",
+            "at": "2026-11-30T18:46:25.634Z",
+            "from_state": null,
+            "note": "",
+            "to_state": "open"
+          }
+        ],
+        "fingerprint": "468f90ad91f6533f7974183e601187a25d295976df1eb172897c9dcf55fa8b38",
+        "first_run_id": "run-20261130T184619422352Z-1ef02d",
+        "first_seen": "2026-11-30T18:46:25.634Z",
+        "id": "468f90ad91f6533f",
+        "last_seen": "2026-11-30T18:46:25.634Z",
+        "occurrences": 1,
+        "profile": "mobile-safari-ish",
+        "resolution": null,
+        "rule_id": "inventory.unapproved.new",
+        "severity": "high",
+        "state": "open",
+        "target": "lab-checkout",
+        "title": "Script is not approved in the inventory: http://127.0.0.1:62007/lib/cloaked.js"
+      },
+      {
+        "change_type": "added",
+        "detector": "scripts",
+        "events": [
+          {
+            "actor": "blink",
+            "at": "2026-11-30T18:46:25.634Z",
+            "from_state": null,
+            "note": "",
+            "to_state": "open"
+          }
+        ],
+        "fingerprint": "053e4ebc41f3f0006410547bb4e60945e2ea4132939f84183a7df3b9c6db740b",
+        "first_run_id": "run-20261130T184619422352Z-1ef02d",
+        "first_seen": "2026-11-30T18:46:25.634Z",
+        "id": "053e4ebc41f3f000",
+        "last_seen": "2026-11-30T18:46:25.634Z",
+        "occurrences": 1,
+        "profile": "mobile-safari-ish",
+        "resolution": null,
+        "rule_id": "scripts.added.third-party",
+        "severity": "high",
+        "state": "open",
+        "target": "lab-checkout",
+        "title": "New third-party script: http://127.0.0.1:62007/lib/cloaked.js"
+      },
+      {
+        "change_type": "divergence",
+        "detector": "cloaking",
+        "events": [
+          {
+            "actor": "blink",
+            "at": "2026-11-30T18:46:25.634Z",
+            "from_state": null,
+            "note": "",
+            "to_state": "open"
+          }
+        ],
+        "fingerprint": "755a95de515c0f96a7ecaf3aeb0f63a973f6e5a2711795a77d8caf8d67cd3ac8",
+        "first_run_id": "run-20261130T184619422352Z-1ef02d",
+        "first_seen": "2026-11-30T18:46:25.634Z",
+        "id": "755a95de515c0f96",
+        "last_seen": "2026-11-30T18:46:25.634Z",
+        "occurrences": 1,
+        "profile": "mobile-safari-ish",
+        "resolution": null,
+        "rule_id": "cloaking.divergence.code",
+        "severity": "high",
+        "state": "open",
+        "target": "lab-checkout",
+        "title": "Cloaking: script served only to mobile-safari-ish: http://127.0.0.1:62007/lib/cloaked.js"
+      },
+      {
+        "change_type": "unapproved",
+        "detector": "inventory",
+        "events": [
+          {
+            "actor": "blink",
+            "at": "2026-11-30T18:46:33.482Z",
+            "from_state": null,
+            "note": "",
+            "to_state": "open"
+          }
+        ],
+        "fingerprint": "1e6b009fe5e24e8e62ecac56440cef7fbc8dc0fcfc9856d8b28905ef6c85494a",
+        "first_run_id": "run-20261130T184627051052Z-36f382",
+        "first_seen": "2026-11-30T18:46:33.482Z",
+        "id": "1e6b009fe5e24e8e",
+        "last_seen": "2026-11-30T18:46:33.482Z",
+        "occurrences": 1,
+        "profile": "desktop-chrome",
+        "resolution": null,
+        "rule_id": "inventory.unapproved.new",
+        "severity": "high",
+        "state": "open",
+        "target": "lab-checkout",
+        "title": "Script is not approved in the inventory: http://127.0.0.1:62007/lib/obfuscated.js"
+      },
+      {
+        "change_type": "added",
+        "detector": "scripts",
+        "events": [
+          {
+            "actor": "blink",
+            "at": "2026-11-30T18:46:33.482Z",
+            "from_state": null,
+            "note": "",
+            "to_state": "open"
+          }
+        ],
+        "fingerprint": "101f0fa9ee7fde1d042d5d4ba2daaed3cecfb668f46a53e78fa5624e7dbb4a8d",
+        "first_run_id": "run-20261130T184627051052Z-36f382",
+        "first_seen": "2026-11-30T18:46:33.482Z",
+        "id": "101f0fa9ee7fde1d",
+        "last_seen": "2026-11-30T18:46:33.482Z",
+        "occurrences": 1,
+        "profile": "desktop-chrome",
+        "resolution": null,
+        "rule_id": "scripts.added.third-party",
+        "severity": "high",
+        "state": "open",
+        "target": "lab-checkout",
+        "title": "New third-party script: http://127.0.0.1:62007/lib/obfuscated.js"
+      },
+      {
+        "change_type": "unapproved",
+        "detector": "inventory",
+        "events": [
+          {
+            "actor": "blink",
+            "at": "2026-11-30T18:46:33.482Z",
+            "from_state": null,
+            "note": "",
+            "to_state": "open"
+          }
+        ],
+        "fingerprint": "52c2d06c9f25c84efc6c668c2de6c17cad7f734cb60b29dc055e5785d6a2a5f0",
+        "first_run_id": "run-20261130T184627051052Z-36f382",
+        "first_seen": "2026-11-30T18:46:33.482Z",
+        "id": "52c2d06c9f25c84e",
+        "last_seen": "2026-11-30T18:46:33.482Z",
+        "occurrences": 1,
+        "profile": "mobile-safari-ish",
+        "resolution": null,
+        "rule_id": "inventory.unapproved.new",
+        "severity": "high",
+        "state": "open",
+        "target": "lab-checkout",
+        "title": "Script is not approved in the inventory: http://127.0.0.1:62007/lib/obfuscated.js"
+      },
+      {
+        "change_type": "added",
+        "detector": "scripts",
+        "events": [
+          {
+            "actor": "blink",
+            "at": "2026-11-30T18:46:33.482Z",
+            "from_state": null,
+            "note": "",
+            "to_state": "open"
+          }
+        ],
+        "fingerprint": "ed40f3b908e8ef87437959622da143ee95d4c6d85387327975b78661c4d162fd",
+        "first_run_id": "run-20261130T184627051052Z-36f382",
+        "first_seen": "2026-11-30T18:46:33.482Z",
+        "id": "ed40f3b908e8ef87",
+        "last_seen": "2026-11-30T18:46:33.482Z",
+        "occurrences": 1,
+        "profile": "mobile-safari-ish",
+        "resolution": null,
+        "rule_id": "scripts.added.third-party",
+        "severity": "high",
+        "state": "open",
+        "target": "lab-checkout",
+        "title": "New third-party script: http://127.0.0.1:62007/lib/obfuscated.js"
+      },
+      {
+        "change_type": "hash_changed",
+        "detector": "scripts",
+        "events": [
+          {
+            "actor": "blink",
+            "at": "2026-11-30T18:46:41.325Z",
+            "from_state": null,
+            "note": "",
+            "to_state": "open"
+          }
+        ],
+        "fingerprint": "9443b37c7b81f43e63f6e05f74e8b1fe87128bee7625a5d0c39759ce5c60dc8f",
+        "first_run_id": "run-20261130T184635142141Z-3e23fa",
+        "first_seen": "2026-11-30T18:46:41.325Z",
+        "id": "9443b37c7b81f43e",
+        "last_seen": "2026-11-30T18:46:41.325Z",
+        "occurrences": 1,
+        "profile": "desktop-chrome",
+        "resolution": null,
+        "rule_id": "scripts.hash-changed",
+        "severity": "high",
+        "state": "open",
+        "target": "lab-checkout",
+        "title": "Content of third-party script changed: http://127.0.0.1:62007/lib/widget.js"
+      },
+      {
+        "change_type": "hash_changed",
+        "detector": "scripts",
+        "events": [
+          {
+            "actor": "blink",
+            "at": "2026-11-30T18:46:41.325Z",
+            "from_state": null,
+            "note": "",
+            "to_state": "open"
+          }
+        ],
+        "fingerprint": "a6de78318e3351e2dc9da7ef672e81bbadf0956565695f1bc5fb1c1b3b9d71bb",
+        "first_run_id": "run-20261130T184635142141Z-3e23fa",
+        "first_seen": "2026-11-30T18:46:41.325Z",
+        "id": "a6de78318e3351e2",
+        "last_seen": "2026-11-30T18:46:41.325Z",
+        "occurrences": 1,
+        "profile": "mobile-safari-ish",
+        "resolution": null,
+        "rule_id": "scripts.hash-changed",
+        "severity": "high",
+        "state": "open",
+        "target": "lab-checkout",
+        "title": "Content of third-party script changed: http://127.0.0.1:62007/lib/widget.js"
+      },
+      {
+        "change_type": "sri_missing",
+        "detector": "scripts",
+        "events": [
+          {
+            "actor": "blink",
+            "at": "2026-11-30T18:44:20.739Z",
+            "from_state": null,
+            "note": "",
+            "to_state": "open"
+          }
+        ],
+        "fingerprint": "fddbcc34cdbc899f7ed0088662ad14a827dc3b73d160befe34756805ea179cb6",
+        "first_run_id": "run-20261130T184414347550Z-3687f1",
+        "first_seen": "2026-11-30T18:44:20.739Z",
+        "id": "fddbcc34cdbc899f",
+        "last_seen": "2026-11-30T18:44:20.739Z",
+        "occurrences": 1,
+        "profile": "desktop-chrome",
+        "resolution": null,
+        "rule_id": "scripts.sri-missing.new",
+        "severity": "medium",
+        "state": "open",
+        "target": "lab-checkout",
+        "title": "Cross-origin script without Subresource Integrity: http://127.0.0.1:62007/lib/analytics.js"
+      },
+      {
+        "change_type": "sri_missing",
+        "detector": "scripts",
+        "events": [
+          {
+            "actor": "blink",
+            "at": "2026-11-30T18:44:20.739Z",
+            "from_state": null,
+            "note": "",
+            "to_state": "open"
+          }
+        ],
+        "fingerprint": "1ad9dd7333e12320b16e13c097104d081897cc7dd45c780273d03e82e660a19a",
+        "first_run_id": "run-20261130T184414347550Z-3687f1",
+        "first_seen": "2026-11-30T18:44:20.739Z",
+        "id": "1ad9dd7333e12320",
+        "last_seen": "2026-11-30T18:44:20.739Z",
+        "occurrences": 1,
+        "profile": "mobile-safari-ish",
+        "resolution": null,
+        "rule_id": "scripts.sri-missing.new",
+        "severity": "medium",
+        "state": "open",
+        "target": "lab-checkout",
+        "title": "Cross-origin script without Subresource Integrity: http://127.0.0.1:62007/lib/analytics.js"
+      },
+      {
+        "change_type": "sri_missing",
+        "detector": "scripts",
+        "events": [
+          {
+            "actor": "blink",
+            "at": "2026-11-30T18:45:54.286Z",
+            "from_state": null,
+            "note": "",
+            "to_state": "open"
+          }
+        ],
+        "fingerprint": "a898183f158c93d9fc5622959cc3b3cb24d17af5352787d2726d75fb4189ed8f",
+        "first_run_id": "run-20261130T184548025150Z-a32c43",
+        "first_seen": "2026-11-30T18:45:54.286Z",
+        "id": "a898183f158c93d9",
+        "last_seen": "2026-11-30T18:45:54.286Z",
+        "occurrences": 1,
+        "profile": "desktop-chrome",
+        "resolution": null,
+        "rule_id": "scripts.sri-missing.new",
+        "severity": "medium",
+        "state": "open",
+        "target": "lab-checkout",
+        "title": "Cross-origin script without Subresource Integrity: http://127.0.0.1:62007/lib/beacon.js"
+      },
+      {
+        "change_type": "sri_missing",
+        "detector": "scripts",
+        "events": [
+          {
+            "actor": "blink",
+            "at": "2026-11-30T18:45:54.286Z",
+            "from_state": null,
+            "note": "",
+            "to_state": "open"
+          }
+        ],
+        "fingerprint": "18503477520d7504c7128d2f118edacf684dde9d445f72df497388eb097182bd",
+        "first_run_id": "run-20261130T184548025150Z-a32c43",
+        "first_seen": "2026-11-30T18:45:54.286Z",
+        "id": "18503477520d7504",
+        "last_seen": "2026-11-30T18:45:54.286Z",
+        "occurrences": 1,
+        "profile": "mobile-safari-ish",
+        "resolution": null,
+        "rule_id": "scripts.sri-missing.new",
+        "severity": "medium",
+        "state": "open",
+        "target": "lab-checkout",
+        "title": "Cross-origin script without Subresource Integrity: http://127.0.0.1:62007/lib/beacon.js"
+      },
+      {
+        "change_type": "sri_missing",
+        "detector": "scripts",
+        "events": [
+          {
+            "actor": "blink",
+            "at": "2026-11-30T18:46:02.387Z",
+            "from_state": null,
+            "note": "",
+            "to_state": "open"
+          }
+        ],
+        "fingerprint": "3cb9017e02f76c6c067a0f878fda2c801a94c48dd91fa0e8c481e34a21fd2863",
+        "first_run_id": "run-20261130T184555966358Z-a69691",
+        "first_seen": "2026-11-30T18:46:02.387Z",
+        "id": "3cb9017e02f76c6c",
+        "last_seen": "2026-11-30T18:46:02.387Z",
+        "occurrences": 1,
+        "profile": "desktop-chrome",
+        "resolution": null,
+        "rule_id": "scripts.sri-missing.new",
+        "severity": "medium",
+        "state": "open",
+        "target": "lab-checkout",
+        "title": "Cross-origin script without Subresource Integrity: http://127.0.0.1:62007/lib/socket.js"
+      },
+      {
+        "change_type": "sri_missing",
+        "detector": "scripts",
+        "events": [
+          {
+            "actor": "blink",
+            "at": "2026-11-30T18:46:02.387Z",
+            "from_state": null,
+            "note": "",
+            "to_state": "open"
+          }
+        ],
+        "fingerprint": "15da5cba792049168e41a11e21acbd6c1154682683c440e2765f23629617fa14",
+        "first_run_id": "run-20261130T184555966358Z-a69691",
+        "first_seen": "2026-11-30T18:46:02.387Z",
+        "id": "15da5cba79204916",
+        "last_seen": "2026-11-30T18:46:02.387Z",
+        "occurrences": 1,
+        "profile": "mobile-safari-ish",
+        "resolution": null,
+        "rule_id": "scripts.sri-missing.new",
+        "severity": "medium",
+        "state": "open",
+        "target": "lab-checkout",
+        "title": "Cross-origin script without Subresource Integrity: http://127.0.0.1:62007/lib/socket.js"
+      },
+      {
+        "change_type": "sri_missing",
+        "detector": "scripts",
+        "events": [
+          {
+            "actor": "blink",
+            "at": "2026-11-30T18:46:10.004Z",
+            "from_state": null,
+            "note": "",
+            "to_state": "open"
+          }
+        ],
+        "fingerprint": "c983d35a53b81a0f5641ea9bdc3f87c301352397d9e70f400ab245593602aad2",
+        "first_run_id": "run-20261130T184603777331Z-13bacd",
+        "first_seen": "2026-11-30T18:46:10.004Z",
+        "id": "c983d35a53b81a0f",
+        "last_seen": "2026-11-30T18:46:17.905Z",
+        "occurrences": 2,
+        "profile": "desktop-chrome",
+        "resolution": null,
+        "rule_id": "scripts.sri-missing.new",
+        "severity": "medium",
+        "state": "open",
+        "target": "lab-checkout",
+        "title": "Cross-origin script without Subresource Integrity: http://127.0.0.1:62007/lib/reader.js"
+      },
+      {
+        "change_type": "sri_missing",
+        "detector": "scripts",
+        "events": [
+          {
+            "actor": "blink",
+            "at": "2026-11-30T18:46:10.004Z",
+            "from_state": null,
+            "note": "",
+            "to_state": "open"
+          }
+        ],
+        "fingerprint": "098cf7b6175ed43c9e9215ef6b0d6fbbde180508044f1cab76f21304ec6f9078",
+        "first_run_id": "run-20261130T184603777331Z-13bacd",
+        "first_seen": "2026-11-30T18:46:10.004Z",
+        "id": "098cf7b6175ed43c",
+        "last_seen": "2026-11-30T18:46:17.905Z",
+        "occurrences": 2,
+        "profile": "mobile-safari-ish",
+        "resolution": null,
+        "rule_id": "scripts.sri-missing.new",
+        "severity": "medium",
+        "state": "open",
+        "target": "lab-checkout",
+        "title": "Cross-origin script without Subresource Integrity: http://127.0.0.1:62007/lib/reader.js"
+      },
+      {
+        "change_type": "sri_missing",
+        "detector": "scripts",
+        "events": [
+          {
+            "actor": "blink",
+            "at": "2026-11-30T18:46:17.905Z",
+            "from_state": null,
+            "note": "",
+            "to_state": "open"
+          }
+        ],
+        "fingerprint": "aa660f91f01b0732d40b89370b54a926d982712e10c5f02e5888df8df5ee431d",
+        "first_run_id": "run-20261130T184611296468Z-5cf10d",
+        "first_seen": "2026-11-30T18:46:17.905Z",
+        "id": "aa660f91f01b0732",
+        "last_seen": "2026-11-30T18:46:17.905Z",
+        "occurrences": 1,
+        "profile": "desktop-chrome",
+        "resolution": null,
+        "rule_id": "scripts.sri-missing.new",
+        "severity": "medium",
+        "state": "open",
+        "target": "lab-checkout",
+        "title": "Cross-origin script without Subresource Integrity: http://127.0.0.1:62007/lib/ping.js"
+      },
+      {
+        "change_type": "sri_missing",
+        "detector": "scripts",
+        "events": [
+          {
+            "actor": "blink",
+            "at": "2026-11-30T18:46:17.905Z",
+            "from_state": null,
+            "note": "",
+            "to_state": "open"
+          }
+        ],
+        "fingerprint": "072912c8da48a1949b626c0e43bc47dde157968ca7044c93da9bb87f54541e26",
+        "first_run_id": "run-20261130T184611296468Z-5cf10d",
+        "first_seen": "2026-11-30T18:46:17.905Z",
+        "id": "072912c8da48a194",
+        "last_seen": "2026-11-30T18:46:17.905Z",
+        "occurrences": 1,
+        "profile": "mobile-safari-ish",
+        "resolution": null,
+        "rule_id": "scripts.sri-missing.new",
+        "severity": "medium",
+        "state": "open",
+        "target": "lab-checkout",
+        "title": "Cross-origin script without Subresource Integrity: http://127.0.0.1:62007/lib/ping.js"
+      },
+      {
+        "change_type": "sri_missing",
+        "detector": "scripts",
+        "events": [
+          {
+            "actor": "blink",
+            "at": "2026-11-30T18:46:25.634Z",
+            "from_state": null,
+            "note": "",
+            "to_state": "open"
+          }
+        ],
+        "fingerprint": "a5a729006638f28fa422d374fb5af3450e4ac5abff89956b6454cb66d851730c",
+        "first_run_id": "run-20261130T184619422352Z-1ef02d",
+        "first_seen": "2026-11-30T18:46:25.634Z",
+        "id": "a5a729006638f28f",
+        "last_seen": "2026-11-30T18:46:25.634Z",
+        "occurrences": 1,
+        "profile": "mobile-safari-ish",
+        "resolution": null,
+        "rule_id": "scripts.sri-missing.new",
+        "severity": "medium",
+        "state": "open",
+        "target": "lab-checkout",
+        "title": "Cross-origin script without Subresource Integrity: http://127.0.0.1:62007/lib/cloaked.js"
+      },
+      {
+        "change_type": "sri_missing",
+        "detector": "scripts",
+        "events": [
+          {
+            "actor": "blink",
+            "at": "2026-11-30T18:46:33.482Z",
+            "from_state": null,
+            "note": "",
+            "to_state": "open"
+          }
+        ],
+        "fingerprint": "2943e3ee19dcd3bbe8eceecbb0743913857ec38e13a9433b677e57d568d6e3ea",
+        "first_run_id": "run-20261130T184627051052Z-36f382",
+        "first_seen": "2026-11-30T18:46:33.482Z",
+        "id": "2943e3ee19dcd3bb",
+        "last_seen": "2026-11-30T18:46:33.482Z",
+        "occurrences": 1,
+        "profile": "desktop-chrome",
+        "resolution": null,
+        "rule_id": "scripts.sri-missing.new",
+        "severity": "medium",
+        "state": "open",
+        "target": "lab-checkout",
+        "title": "Cross-origin script without Subresource Integrity: http://127.0.0.1:62007/lib/obfuscated.js"
+      },
+      {
+        "change_type": "sri_missing",
+        "detector": "scripts",
+        "events": [
+          {
+            "actor": "blink",
+            "at": "2026-11-30T18:46:33.482Z",
+            "from_state": null,
+            "note": "",
+            "to_state": "open"
+          }
+        ],
+        "fingerprint": "165063f1b53a91cb89566ab4777faa40b3b9d718370bde190a34496b42195e37",
+        "first_run_id": "run-20261130T184627051052Z-36f382",
+        "first_seen": "2026-11-30T18:46:33.482Z",
+        "id": "165063f1b53a91cb",
+        "last_seen": "2026-11-30T18:46:33.482Z",
+        "occurrences": 1,
+        "profile": "mobile-safari-ish",
+        "resolution": null,
+        "rule_id": "scripts.sri-missing.new",
+        "severity": "medium",
+        "state": "open",
+        "target": "lab-checkout",
+        "title": "Cross-origin script without Subresource Integrity: http://127.0.0.1:62007/lib/obfuscated.js"
+      }
+    ],
+    "summary": {
+      "critical": 14,
+      "high": 53,
+      "medium": 13
+    },
+    "unresolved": 80
+  },
+  "generated_at": "2026-11-30T18:47:01Z",
+  "integrity": {
+    "dynamic": 0,
+    "method": [
+      "Every script body observed in an evaluation is hashed with SHA-384 (the Subresource Integrity algorithm) and SHA-256 (the content-addressed evidence store).",
+      "Approved scripts are either pinned (any change to their SHA-384 is a critical finding) or dynamic (changes are reported for review with a static-analysis score).",
+      "Inline scripts are identified by their SHA-384, so any edit makes them a new, unapproved script.",
+      "Where the page uses Subresource Integrity, the integrity attribute is recorded and its removal or change is reported."
+    ],
+    "pinned": 3,
+    "with_sri": 1
+  },
+  "inventory": {
+    "entries": [
+      {
+        "approved": true,
+        "approved_at": "2026-11-30T18:44:05Z",
+        "approved_by": "showcase",
+        "authorization": "approved by showcase on 2026-11-30T18:44:05Z in blink.inventory.yaml; ledger record #4",
+        "id": "127-0-0-1-62006-static-app-js",
+        "integrity": "pinned sha384-Sa376meo/LCgv…",
+        "justification": "Lab checkout script, reviewed for the showcase",
+        "ledger_seq": 4,
+        "owner": "web-team",
+        "pinned": true,
+        "source": "http://127.0.0.1:62006/static/app.js",
+        "sri": false,
+        "type": "first-party"
+      },
+      {
+        "approved": true,
+        "approved_at": "2026-11-30T18:44:05Z",
+        "approved_by": "showcase",
+        "authorization": "approved by showcase on 2026-11-30T18:44:05Z in blink.inventory.yaml; ledger record #5",
+        "id": "127-0-0-1-62007-lib-widget-js",
+        "integrity": "pinned sha384-6nf4WtaMxqZZZ…",
+        "justification": "Lab checkout script, reviewed for the showcase",
+        "ledger_seq": 5,
+        "owner": "web-team",
+        "pinned": true,
+        "source": "http://127.0.0.1:62007/lib/widget.js",
+        "sri": true,
+        "type": "third-party"
+      },
+      {
+        "approved": true,
+        "approved_at": "2026-11-30T18:44:05Z",
+        "approved_by": "showcase",
+        "authorization": "approved by showcase on 2026-11-30T18:44:05Z in blink.inventory.yaml; ledger record #6",
+        "id": "inline-e925209b0412",
+        "integrity": "pinned sha384-WiKxTFYzOp63P…",
+        "justification": "Lab checkout script, reviewed for the showcase",
+        "ledger_seq": 6,
+        "owner": "web-team",
+        "pinned": true,
+        "source": "sha384-WiKxTFYzOp63P98p0lOGpZ9OcHff/E8PsEc3Q862pbQ/ZFFF5PfUJjc6JgGmENQb",
+        "sri": false,
+        "type": "inline"
+      }
+    ],
+    "path": "blink.inventory.yaml",
+    "summary": {
+      "approved": 3,
+      "dynamic": 0,
+      "pinned": 3,
+      "total": 3,
+      "unapproved": 0,
+      "with_sri": 1
+    },
+    "unlisted": []
+  },
+  "ledger": {
+    "head": {
+      "hash": "0c9b777aa8d8790e69eedb11930918c4b1469d4e1ca03bd583728312fc13ace5",
+      "seq": 105,
+      "signature": "i30/t+5Eb7ASsgpXuP2ipxGgNBMWn7miRjB9+Rktz0JJK6nZH8Ozzki96gXOm0WXjZdId8NFl2w74czOUErMCQ==",
+      "signed_at": "2026-11-30T18:46:41.325Z"
+    },
+    "head_hash": "0c9b777aa8d8790e69eedb11930918c4b1469d4e1ca03bd583728312fc13ace5",
+    "head_seq": 105,
+    "key_pinned": false,
+    "ok": true,
+    "problems": [],
+    "public_key": "Q2OUKBaMw81XfJcVfNCgeEaDTVlnIiEWLbirC3bdlGU=",
+    "public_key_fingerprint": "ed25519:87585d0e36e0770f0ad8841ddbf3bfa5",
+    "records": 105
+  },
+  "limitations": [
+    "Monitoring is from one vantage point. Scripts served conditionally (by geography, user agent, cookie or time) may not be seen.",
+    "Scripts marked 'dynamic' are not pinned to a hash. Their changes are reported for review rather than blocked, and the static-analysis score is a triage aid a careful attacker can evade.",
+    "Blink detects changes; it does not prevent them. Prevention relies on the site's own CSP and Subresource Integrity.",
+    "The ledger proves history was not edited without the signing key. Someone holding the key and write access to the store could rewrite it. Pin the public key elsewhere and keep exported reports."
+  ],
+  "methodology": [
+    "Each evaluation loads the configured payment page in headless Chromium for every configured browser profile, records every script (external, inline and in frames) with its SHA-384 and SHA-256 digests, the response headers including Content-Security-Policy, the payment-form DOM, network destinations and a screenshot of the payment region.",
+    "Each evaluation is compared with an approved baseline. Detectors report added, removed and changed scripts, unapproved scripts (against blink.inventory.yaml), security-header and CSP changes, new network destinations, payment-form changes and visual changes. A rule engine assigns each finding a severity.",
+    "New and changed scripts get a static-analysis risk score (0–100) that explains which skimmer-like patterns it found.",
+    "Runs, baselines, approvals and alert decisions are appended to a hash-chained ledger whose head is signed with an ed25519 key, so later edits to the history are detectable."
+  ],
+  "period": {
+    "from": "2026-11-29T18:47:01Z",
+    "to": "2026-11-30T18:47:01Z"
+  },
+  "references": {
+    "pci_ssc_document_library": "https://www.pcisecuritystandards.org/document_library/"
+  },
+  "schema": "blink.report.v1",
+  "scope": {
+    "config": "blink.yaml",
+    "learned_file": "blink.learned.yaml",
+    "rum": false,
+    "targets": [
+      {
+        "baselines": [
+          {
+            "profile": "desktop-chrome",
+            "reason": "showcase: known-good lab checkout",
+            "set_at": "2026-11-30T18:44:03.609Z",
+            "snapshot_id": "20261130T184357212528Z-1f5694"
+          },
+          {
+            "profile": "mobile-safari-ish",
+            "reason": "showcase: known-good lab checkout",
+            "set_at": "2026-11-30T18:44:03.615Z",
+            "snapshot_id": "20261130T184400189009Z-f68e52"
+          }
+        ],
+        "learned": {
+          "captures": 3,
+          "learned_at": "2026-11-30T18:44:03Z",
+          "profiles": [
+            "desktop-chrome",
+            "mobile-safari-ish"
+          ],
+          "rules": 0,
+          "structural": [],
+          "summary": [
+            "0 volatile attribute rule(s)",
+            "0 volatile text rule(s)",
+            "0 volatile query parameter rule(s)",
+            "0 rotating inline script(s)",
+            "0 visual mask(s)"
+          ]
+        },
+        "max_gap_hours": 168.0,
+        "name": "lab-checkout",
+        "profiles": [
+          "desktop-chrome",
+          "mobile-safari-ish"
+        ],
+        "rum": null,
+        "schedule": {
+          "cron": null,
+          "interval": null
+        },
+        "url": "http://127.0.0.1:62006/checkout"
+      }
+    ]
+  },
+  "signature": {
+    "algorithm": "ed25519",
+    "public_key": "Q2OUKBaMw81XfJcVfNCgeEaDTVlnIiEWLbirC3bdlGU=",
+    "public_key_fingerprint": "ed25519:87585d0e36e0770f0ad8841ddbf3bfa5",
+    "signed": "canonical JSON of this document without the 'signature' member",
+    "value": "yOy3tp4gRVfAcCUqyJO5CyhAGbHRnm6jxcIFz6bnsZWGQk8chh6ZVgfX6CwRWC9rr3+ZgWyjO16nD5TSHjagCw=="
+  }
+}
