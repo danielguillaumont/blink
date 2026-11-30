@@ -13,6 +13,7 @@ import re
 import threading
 from collections.abc import Iterator
 from functools import partial
+from html.parser import HTMLParser
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any
@@ -471,11 +472,28 @@ def test_page_weight_without_screenshots_is_under_2_mb(browser: Any, base_url: s
         context.close()
 
 
+class TagCollector(HTMLParser):
+    """Every start tag with its attributes (the parser lower-cases tag and attribute names)."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.tags: list[tuple[str, dict[str, str | None]]] = []
+
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        self.tags.append((tag, dict(attrs)))
+
+
 def test_no_inline_scripts_or_third_party_requests(base_url: str) -> None:
-    html = (SITE / "index.html").read_text("utf-8")
-    assert "Content-Security-Policy" in html
-    assert not re.search(r"<script(?![^>]*\bsrc=)[^>]*>", html), "inline script found"
-    for url in re.findall(r'(?:src|href)="(https?://[^"]+)"', html):
-        host = urlsplit(url).netloc
-        assert host in {"github.com", "danielguillaumont.github.io"}, url
+    parser = TagCollector()
+    parser.feed((SITE / "index.html").read_text("utf-8"))
+    metas = [attrs for tag, attrs in parser.tags if tag == "meta"]
+    assert any((m.get("http-equiv") or "").lower() == "content-security-policy" for m in metas)
+    scripts = [attrs for tag, attrs in parser.tags if tag == "script"]
+    assert scripts and all(s.get("src") for s in scripts), "inline script found"
+    for _tag, attrs in parser.tags:
+        for name in ("src", "href"):
+            url = attrs.get(name) or ""
+            if url.startswith(("http://", "https://")):
+                host = urlsplit(url).netloc
+                assert host in {"github.com", "danielguillaumont.github.io"}, url
     assert urljoin(base_url, "x").startswith("http://127.0.0.1")
