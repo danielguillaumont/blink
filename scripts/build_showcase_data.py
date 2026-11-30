@@ -598,6 +598,22 @@ def export_report(report_dir: Path, verify: str, out: Path) -> dict[str, Any]:
     }
 
 
+# -- publishing --------------------------------------------------------------------------
+# The throwaway project directory as it appears in CLI output, raw or JSON-escaped.
+TEMP_PROJECT = re.compile(r"(?:[A-Za-z]:(?:\\\\|\\|/)|/)[^\"\s]*?blink-showcase-[A-Za-z0-9_]+")
+
+
+def scrub(text: str) -> str:
+    """Replace the throwaway project path with a placeholder, and refuse to publish anything
+    under the home directory (it would carry the local user name)."""
+    text = TEMP_PROJECT.sub("<project>", text)
+    home = str(Path.home())
+    for form in {home, home.replace("\\", "\\\\"), home.replace("\\", "/")}:
+        if form and form in text:
+            raise SystemExit(f"refusing to publish a local path under {form!r}")
+    return text
+
+
 # -- numbers -----------------------------------------------------------------------------
 def run_tests(work: Path, reuse: bool) -> dict[str, Any]:
     junit, cov = work / "junit.xml", work / "coverage.json"
@@ -731,7 +747,7 @@ def main(argv: list[str] | None = None) -> int:
         "realworld": realworld(),
     }
     target = out / "showcase.json"
-    target.write_text(json.dumps(data, indent=1, ensure_ascii=False) + "\n", "utf-8")
+    target.write_text(scrub(json.dumps(data, indent=1, ensure_ascii=False)) + "\n", "utf-8")
     log(f"wrote {target} ({target.stat().st_size / 1024:.0f} KiB)")
     return 0
 

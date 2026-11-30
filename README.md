@@ -76,13 +76,13 @@ syslog/CEF, Splunk, Elastic, OpenTelemetry or JSONL.
 [how Blink compares with other approaches](docs/comparison.md).
 
 <!-- benchmarks:start -->
-Measured by the [evaluation harness](docs/benchmarks.md) on every lab scenario × 2 profiles, 5 runs each (2026-11-29):
+Measured by the [evaluation harness](docs/benchmarks.md) on every lab scenario × 2 profiles, 5 runs each (2026-11-30):
 
 | Configuration | Detection | Alerted at `high` | False positives | Time to detect (median / p95) | Scan, 2 profiles (median) |
 |---|---|---|---|---|---|
-| Hand-tuned target | 100.0% (85/85) | 100.0% | 0.0% (0/10) | 5.3 s / 5.5 s | 5.3 s |
-| Bare target + `--learn 3` | 100.0% (85/85) | 100.0% | 0.0% (0/10) | 5.2 s / 5.4 s | 5.2 s |
-| Bare target, plain baseline | not measured | n/a | 100.0% (10/10) | n/a | 5.2 s |
+| Hand-tuned target | 100.0% (85/85) | 100.0% | 0.0% (0/10) | 5.8 s / 8.0 s | 5.8 s |
+| Bare target + `--learn 3` | 100.0% (85/85) | 100.0% | 0.0% (0/10) | 5.6 s / 6.0 s | 5.6 s |
+| Bare target, plain baseline | not measured | n/a | 100.0% (10/10) | n/a | 5.5 s |
 <!-- benchmarks:end -->
 
 Against a real store (unmodified WordPress 7.1 + WooCommerce 11.3 + Storefront on loopback):
@@ -107,8 +107,8 @@ flowchart LR
 
 - **Architecture:** capture → detectors and a YAML rule engine → alerts and sinks, over a
   content-addressed evidence store and a signed ledger ([full diagram and module map](docs/architecture.md)).
-- **Tests:** 1,031 tests (pytest and Hypothesis) with 94% statement and branch coverage, measured on
-  2026-11-29. CI runs them on Ubuntu (Python 3.11 and 3.12) and Windows (browser tests on Linux
+- **Tests:** 1,052 tests (pytest and Hypothesis) with 93.7% statement and branch coverage, measured on
+  2026-11-30. CI runs them on Ubuntu (Python 3.11 and 3.12) and Windows (browser tests on Linux
   only). Browser tests drive the real lab in Chromium, and the 1.0 `blink compare` output is
   pinned by a byte-for-byte golden test.
 - **CI on every pull request** ([ci.yml](.github/workflows/ci.yml)): ruff, strict mypy on

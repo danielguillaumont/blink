@@ -200,7 +200,8 @@ body {{ width: 1280px; height: 640px; background: {CANVAS}; color: {CARBON};
   background: {CARBON}; }}
 .knob {{ position: absolute; left: {pair_w // 2 - 18}px; top: {pair_h // 2 - 18}px; width: 32px;
   height: 32px; border-radius: 50%; background: {CARBON}; border: 2px solid {CANVAS}; }}
-.tag {{ position: absolute; bottom: 12px; font: 600 14px Mono; padding: 5px 9px; border-radius: 6px; }}
+.tag {{ position: absolute; bottom: 12px; font: 600 14px Mono;
+  padding: 5px 9px; border-radius: 6px; }}
 .tag.b {{ left: 12px; background: {CARBON}; color: {CANVAS}; }}
 .tag.a {{ right: 12px; background: #fff; color: {CARBON}; border: 1px solid #14141455; }}
 .finding {{ position: absolute; right: 56px; top: {110 + pair_h + 22}px; width: {pair_w - 34}px;
